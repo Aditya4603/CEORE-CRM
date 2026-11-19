@@ -1,49 +1,78 @@
 import { Refine, Authenticated } from "@refinedev/core";
-import { dataProvider, liveProvider } from "@refinedev/supabase";
+import { liveProvider } from "@refinedev/supabase";
 import {
   ThemedLayout,
+  ThemedTitle,
   ErrorComponent,
   AuthPage,
   useNotificationProvider,
-  RefineThemes,
 } from "@refinedev/antd";
 import "@refinedev/antd/dist/reset.css";
+import {
+  TeamOutlined,
+  ContactsOutlined,
+  FundOutlined,
+  CarryOutOutlined,
+} from "@ant-design/icons";
 import { ConfigProvider, App as AntdApp } from "antd";
 import { BrowserRouter, Routes, Route, Outlet } from "react-router";
 import routerBindings, {
   NavigateToResource,
   CatchAllNavigate,
 } from "@refinedev/react-router";
-import { AntdInferencer } from "@refinedev/inferencer/antd";
 
 import { supabaseClient } from "./supabaseClient";
 import { authProvider } from "./authProvider";
+import { dataProvider } from "./providers/dataProvider";
+import { coreTheme } from "./theme";
+import {
+  OrganizationList,
+  OrganizationCreate,
+  OrganizationEdit,
+  OrganizationShow,
+  ContactList,
+  ContactCreate,
+  ContactEdit,
+  ContactShow,
+  DealList,
+  DealCreate,
+  DealEdit,
+  DealShow,
+  ActivityList,
+  ActivityCreate,
+  ActivityEdit,
+  ActivityShow,
+} from "./pages";
 
-const resource = (name: string, path: string, label: string) => ({
+const CoreTitle = (props: any) => (
+  <ThemedTitle {...props} text="C-ORE CRM" />
+);
+
+const resource = (name: string, path: string, label: string, icon: React.ReactNode) => ({
   name,
   list: `/${path}`,
   create: `/${path}/create`,
   edit: `/${path}/edit/:id`,
   show: `/${path}/show/:id`,
-  meta: { label, canDelete: true },
+  meta: { label, canDelete: true, icon },
 });
 
 function App() {
   return (
     <BrowserRouter>
-      <ConfigProvider theme={RefineThemes.Blue}>
+      <ConfigProvider theme={coreTheme}>
         <AntdApp>
           <Refine
-            dataProvider={dataProvider(supabaseClient)}
+            dataProvider={dataProvider}
             liveProvider={liveProvider(supabaseClient)}
             authProvider={authProvider}
             routerProvider={routerBindings}
             notificationProvider={useNotificationProvider}
             resources={[
-              resource("crm_organizations", "organizations", "Companies"),
-              resource("crm_contacts", "contacts", "Contacts"),
-              resource("crm_deals", "deals", "Deals"),
-              resource("crm_activities", "activities", "Activities"),
+              resource("crm_organizations", "organizations", "Companies", <TeamOutlined />),
+              resource("crm_contacts", "contacts", "Contacts", <ContactsOutlined />),
+              resource("crm_deals", "deals", "Deals", <FundOutlined />),
+              resource("crm_activities", "activities", "Activities", <CarryOutOutlined />),
             ]}
             options={{ syncWithLocation: true, warnWhenUnsavedChanges: true }}
           >
@@ -54,13 +83,7 @@ function App() {
                     key="authenticated"
                     fallback={<CatchAllNavigate to="/login" />}
                   >
-                    <ThemedLayout
-                      Title={() => (
-                        <strong style={{ padding: "0 12px", fontSize: 16 }}>
-                          C-ORE CRM
-                        </strong>
-                      )}
-                    >
+                    <ThemedLayout Title={CoreTitle}>
                       <Outlet />
                     </ThemedLayout>
                   </Authenticated>
@@ -70,16 +93,35 @@ function App() {
                   index
                   element={<NavigateToResource resource="crm_organizations" />}
                 />
-                {["organizations", "contacts", "deals", "activities"].map(
-                  (p) => (
-                    <Route key={p} path={`/${p}`}>
-                      <Route index element={<AntdInferencer />} />
-                      <Route path="create" element={<AntdInferencer />} />
-                      <Route path="edit/:id" element={<AntdInferencer />} />
-                      <Route path="show/:id" element={<AntdInferencer />} />
-                    </Route>
-                  ),
-                )}
+
+                <Route path="/organizations">
+                  <Route index element={<OrganizationList />} />
+                  <Route path="create" element={<OrganizationCreate />} />
+                  <Route path="edit/:id" element={<OrganizationEdit />} />
+                  <Route path="show/:id" element={<OrganizationShow />} />
+                </Route>
+
+                <Route path="/contacts">
+                  <Route index element={<ContactList />} />
+                  <Route path="create" element={<ContactCreate />} />
+                  <Route path="edit/:id" element={<ContactEdit />} />
+                  <Route path="show/:id" element={<ContactShow />} />
+                </Route>
+
+                <Route path="/deals">
+                  <Route index element={<DealList />} />
+                  <Route path="create" element={<DealCreate />} />
+                  <Route path="edit/:id" element={<DealEdit />} />
+                  <Route path="show/:id" element={<DealShow />} />
+                </Route>
+
+                <Route path="/activities">
+                  <Route index element={<ActivityList />} />
+                  <Route path="create" element={<ActivityCreate />} />
+                  <Route path="edit/:id" element={<ActivityEdit />} />
+                  <Route path="show/:id" element={<ActivityShow />} />
+                </Route>
+
                 <Route path="*" element={<ErrorComponent />} />
               </Route>
 
@@ -95,7 +137,7 @@ function App() {
                   element={
                     <AuthPage
                       type="login"
-                      title={<h2 style={{ margin: 0 }}>C-ORE CRM</h2>}
+                      title={<CoreTitle collapsed={false} />}
                       registerLink={false}
                       forgotPasswordLink={false}
                     />

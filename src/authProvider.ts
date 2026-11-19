@@ -1,5 +1,6 @@
 import type { AuthProvider } from "@refinedev/core";
 import { supabaseClient } from "./supabaseClient";
+import { clearAccountContext, getAccountContext } from "./identity";
 
 export const authProvider: AuthProvider = {
   login: async ({ email, password }) => {
@@ -20,6 +21,7 @@ export const authProvider: AuthProvider = {
   },
   logout: async () => {
     const { error } = await supabaseClient.auth.signOut();
+    clearAccountContext();
     if (error) {
       return { success: false, error };
     }
@@ -35,10 +37,14 @@ export const authProvider: AuthProvider = {
   getPermissions: async () => null,
   getIdentity: async () => {
     const { data } = await supabaseClient.auth.getUser();
-    if (data?.user) {
-      return { id: data.user.id, name: data.user.email };
-    }
-    return null;
+    if (!data?.user) return null;
+    // Prime the account cache so the first create is already stamped.
+    const ctx = await getAccountContext();
+    return {
+      id: data.user.id,
+      name: ctx?.name || data.user.email,
+      email: data.user.email,
+    };
   },
   onError: async (error) => {
     return { error };
