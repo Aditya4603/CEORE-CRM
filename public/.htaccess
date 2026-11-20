@@ -1,0 +1,15 @@
+# SPA fallback for Apache (Hostinger). Vite copies public/ into dist/,
+# so this ships with the build. Serves index.html for client-side routes
+# (/deals, /login, ...) so a refresh or deep link doesn't 404.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Serve existing files and directories as-is (assets, favicon, etc.)
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Everything else -> index.html (React Router handles the route)
+  RewriteRule ^ index.html [L]
+</IfModule>
