@@ -48,28 +48,40 @@ import {
   ActivityShow,
 } from "./pages";
 
-// CRM brand mark — a rounded tile in the brand colour with a contacts glyph,
+// CRM brand mark — two people + a growth arrow (relationships + growth),
 // so the logo reads as a CRM rather than Refine's default placeholder.
 const CrmMark = () => (
-  <div
-    style={{
-      width: 30,
-      height: 30,
-      borderRadius: 9,
-      background: "linear-gradient(135deg, #3758f9 0%, #5c7cfa 100%)",
-      display: "grid",
-      placeItems: "center",
-      color: "#fff",
-      boxShadow: "0 2px 6px rgba(55,88,249,0.35)",
-      flex: "0 0 auto",
-    }}
+  <svg
+    width="30"
+    height="30"
+    viewBox="0 0 40 40"
+    xmlns="http://www.w3.org/2000/svg"
+    style={{ flex: "0 0 auto" }}
   >
-    <ContactsOutlined style={{ fontSize: 17 }} />
-  </div>
+    <defs>
+      <linearGradient id="crmMark" x1="4" y1="36" x2="36" y2="4" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#4263eb" />
+        <stop offset="1" stopColor="#22c3d6" />
+      </linearGradient>
+    </defs>
+    <circle cx="26.5" cy="12" r="4" fill="url(#crmMark)" opacity="0.8" />
+    <path d="M20 24.5c0-3.8 2.9-6.1 6.5-6.1s6.5 2.3 6.5 6.1z" fill="url(#crmMark)" opacity="0.8" />
+    <circle cx="15" cy="14" r="5" fill="url(#crmMark)" />
+    <path d="M5.5 29c0-5 4.3-7.7 9.5-7.7s9.5 2.7 9.5 7.7z" fill="url(#crmMark)" />
+    <path d="M25 33 L34.5 23.5" stroke="url(#crmMark)" strokeWidth="2.8" strokeLinecap="round" />
+    <path
+      d="M28.6 23.2 L34.8 23.2 L34.8 29.4"
+      stroke="url(#crmMark)"
+      strokeWidth="2.8"
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
 );
 
 const CoreTitle = (props: any) => (
-  <ThemedTitle {...props} icon={<CrmMark />} text="C-ORE CRM" />
+  <ThemedTitle {...props} icon={<CrmMark />} text="CEORE-CRM" />
 );
 
 const resource = (name: string, path: string, label: string, icon: React.ReactNode) => ({
