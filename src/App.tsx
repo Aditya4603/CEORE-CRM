@@ -9,6 +9,7 @@ import {
 } from "@refinedev/antd";
 import "@refinedev/antd/dist/reset.css";
 import {
+  DashboardOutlined,
   TeamOutlined,
   ContactsOutlined,
   FundOutlined,
@@ -25,7 +26,9 @@ import { supabaseClient } from "./supabaseClient";
 import { authProvider } from "./authProvider";
 import { dataProvider } from "./providers/dataProvider";
 import { coreTheme } from "./theme";
+import { Header } from "./components/Header";
 import {
+  Dashboard,
   OrganizationList,
   OrganizationCreate,
   OrganizationEdit,
@@ -69,6 +72,11 @@ function App() {
             routerProvider={routerBindings}
             notificationProvider={useNotificationProvider}
             resources={[
+              {
+                name: "dashboard",
+                list: "/",
+                meta: { label: "Dashboard", icon: <DashboardOutlined /> },
+              },
               resource("crm_organizations", "organizations", "Companies", <TeamOutlined />),
               resource("crm_contacts", "contacts", "Contacts", <ContactsOutlined />),
               resource("crm_deals", "deals", "Deals", <FundOutlined />),
@@ -83,16 +91,13 @@ function App() {
                     key="authenticated"
                     fallback={<CatchAllNavigate to="/login" />}
                   >
-                    <ThemedLayout Title={CoreTitle}>
+                    <ThemedLayout Title={CoreTitle} Header={Header}>
                       <Outlet />
                     </ThemedLayout>
                   </Authenticated>
                 }
               >
-                <Route
-                  index
-                  element={<NavigateToResource resource="crm_organizations" />}
-                />
+                <Route index element={<Dashboard />} />
 
                 <Route path="/organizations">
                   <Route index element={<OrganizationList />} />
@@ -128,7 +133,7 @@ function App() {
               <Route
                 element={
                   <Authenticated key="auth-pages" fallback={<Outlet />}>
-                    <NavigateToResource resource="crm_organizations" />
+                    <NavigateToResource resource="dashboard" />
                   </Authenticated>
                 }
               >

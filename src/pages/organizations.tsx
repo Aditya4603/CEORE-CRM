@@ -10,11 +10,23 @@ import {
   DeleteButton,
   EmailField,
   UrlField,
-  TextField,
   DateField,
 } from "@refinedev/antd";
 import { useShow } from "@refinedev/core";
-import { Table, Space, Form, Input, Row, Col, Typography, Descriptions } from "antd";
+import { Table, Space, Form, Input, Row, Col, Typography, Descriptions, Tabs, Card } from "antd";
+import {
+  GlobalOutlined,
+  MailOutlined,
+  PhoneOutlined,
+  EnvironmentOutlined,
+} from "@ant-design/icons";
+import { NameCell } from "../components/ui";
+import { RecordHeader } from "../components/RecordHeader";
+import {
+  RelatedContacts,
+  RelatedDeals,
+  RelatedActivities,
+} from "../components/related";
 
 const { Title } = Typography;
 
@@ -23,8 +35,13 @@ export const OrganizationList = () => {
   return (
     <List title="Companies">
       <Table {...tableProps} rowKey="id">
-        <Table.Column dataIndex="name" title="Company" sorter />
-        <Table.Column dataIndex="industry" title="Industry" />
+        <Table.Column
+          dataIndex="name"
+          title="Company"
+          sorter
+          render={(v: string, r: any) => <NameCell name={v} subtitle={r.industry} square />}
+        />
+        <Table.Column dataIndex="industry" title="Industry" responsive={["lg"]} />
         <Table.Column dataIndex="city" title="City" />
         <Table.Column
           dataIndex="email"
@@ -151,33 +168,78 @@ export const OrganizationEdit = () => {
 export const OrganizationShow = () => {
   const { query } = useShow();
   const record: any = query?.data?.data;
+  const id = record?.id as string | undefined;
   return (
     <Show isLoading={query?.isLoading} title={record?.name}>
-      <Descriptions column={1} bordered size="small">
-        <Descriptions.Item label="Company">
-          <TextField value={record?.name} />
-        </Descriptions.Item>
-        <Descriptions.Item label="Website">
-          {record?.website ? <UrlField value={record.website} /> : "—"}
-        </Descriptions.Item>
-        <Descriptions.Item label="Industry">{record?.industry || "—"}</Descriptions.Item>
-        <Descriptions.Item label="Size">{record?.size_band || "—"}</Descriptions.Item>
-        <Descriptions.Item label="Email">
-          {record?.email ? <EmailField value={record.email} /> : "—"}
-        </Descriptions.Item>
-        <Descriptions.Item label="Phone">{record?.phone || "—"}</Descriptions.Item>
-        <Descriptions.Item label="Address">
-          {[record?.address, record?.city, record?.state, record?.country]
-            .filter(Boolean)
-            .join(", ") || "—"}
-        </Descriptions.Item>
-        <Descriptions.Item label="Tally party name">
-          {record?.tally_party_name || "—"}
-        </Descriptions.Item>
-        <Descriptions.Item label="Created">
-          {record?.created_at ? <DateField value={record.created_at} /> : "—"}
-        </Descriptions.Item>
-      </Descriptions>
+      <RecordHeader
+        name={record?.name}
+        square
+        subtitle={[record?.industry, record?.size_band].filter(Boolean).join(" · ")}
+        meta={[
+          {
+            icon: <GlobalOutlined />,
+            value: record?.website ? (
+              <a href={record.website} target="_blank" rel="noreferrer">
+                {record.website}
+              </a>
+            ) : null,
+          },
+          {
+            icon: <MailOutlined />,
+            value: record?.email ? <EmailField value={record.email} /> : null,
+          },
+          { icon: <PhoneOutlined />, value: record?.phone },
+          {
+            icon: <EnvironmentOutlined />,
+            value: [record?.city, record?.state, record?.country]
+              .filter(Boolean)
+              .join(", "),
+          },
+        ]}
+      />
+      <Card styles={{ body: { paddingTop: 8 } }}>
+        <Tabs
+          items={[
+            {
+              key: "contacts",
+              label: "Contacts",
+              children: <RelatedContacts organizationId={id} />,
+            },
+            {
+              key: "deals",
+              label: "Deals",
+              children: <RelatedDeals organizationId={id} />,
+            },
+            {
+              key: "activities",
+              label: "Activities",
+              children: <RelatedActivities field="organization_id" value={id} />,
+            },
+            {
+              key: "details",
+              label: "Details",
+              children: (
+                <Descriptions column={1} size="small">
+                  <Descriptions.Item label="Website">
+                    {record?.website ? <UrlField value={record.website} /> : "—"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="Address">
+                    {[record?.address, record?.city, record?.state, record?.country]
+                      .filter(Boolean)
+                      .join(", ") || "—"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="Tally party name">
+                    {record?.tally_party_name || "—"}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="Created">
+                    {record?.created_at ? <DateField value={record.created_at} /> : "—"}
+                  </Descriptions.Item>
+                </Descriptions>
+              ),
+            },
+          ]}
+        />
+      </Card>
     </Show>
   );
 };

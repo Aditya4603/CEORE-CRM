@@ -1,3 +1,4 @@
+export { Dashboard } from "./dashboard";
 export {
   OrganizationList,
   OrganizationCreate,
