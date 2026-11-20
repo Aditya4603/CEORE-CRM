@@ -1,0 +1,21 @@
+# Render blueprint for CEORE-CRM (Vite + React static site).
+# Deploy: Render -> New -> Blueprint -> connect the GitHub repo -> set the
+# two env vars when prompted. Or create a Static Site manually with the same
+# build command / publish dir / env vars.
+services:
+  - type: web
+    name: ceore-crm
+    runtime: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    pullRequestPreviewsEnabled: false
+    envVars:
+      - key: VITE_SUPABASE_URL
+        sync: false   # set in the Render dashboard
+      - key: VITE_SUPABASE_KEY
+        sync: false   # publishable key only (never the sb_secret_ key)
+    routes:
+      # SPA fallback so client-side routes (/deals, /login, ...) work on refresh
+      - type: rewrite
+        source: /*
+        destination: /index.html
