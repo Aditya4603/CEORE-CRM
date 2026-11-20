@@ -48,8 +48,28 @@ import {
   ActivityShow,
 } from "./pages";
 
+// CRM brand mark — a rounded tile in the brand colour with a contacts glyph,
+// so the logo reads as a CRM rather than Refine's default placeholder.
+const CrmMark = () => (
+  <div
+    style={{
+      width: 30,
+      height: 30,
+      borderRadius: 9,
+      background: "linear-gradient(135deg, #3758f9 0%, #5c7cfa 100%)",
+      display: "grid",
+      placeItems: "center",
+      color: "#fff",
+      boxShadow: "0 2px 6px rgba(55,88,249,0.35)",
+      flex: "0 0 auto",
+    }}
+  >
+    <ContactsOutlined style={{ fontSize: 17 }} />
+  </div>
+);
+
 const CoreTitle = (props: any) => (
-  <ThemedTitle {...props} text="C-ORE CRM" />
+  <ThemedTitle {...props} icon={<CrmMark />} text="C-ORE CRM" />
 );
 
 const resource = (name: string, path: string, label: string, icon: React.ReactNode) => ({
