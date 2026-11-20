@@ -26,6 +26,7 @@ import {
   stageColor,
 } from "./options";
 import { EntityAvatar, Money, StatusPill } from "../components/ui";
+import { ErrorState } from "../components/feedback";
 
 const { Title, Text } = Typography;
 
@@ -80,6 +81,17 @@ export const Dashboard = () => {
   const dealsLoading = dealsQuery.isLoading;
   const deals = (dealsResult?.data as any[]) || [];
   const activities = (actsResult?.data as any[]) || [];
+
+  if (dealsQuery.isError) {
+    return (
+      <div style={{ padding: 24 }}>
+        <Title level={3} style={{ marginBottom: 16 }}>
+          Overview
+        </Title>
+        <ErrorState error={dealsQuery.error} onRetry={() => dealsQuery.refetch()} />
+      </div>
+    );
+  }
 
   const openDeals = deals.filter((d) => d.status === "open");
   const pipelineValue = openDeals.reduce((s, d) => s + Number(d.value || 0), 0);

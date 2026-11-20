@@ -5,6 +5,7 @@ import { Card, Typography, Spin, Empty } from "antd";
 import dayjs from "dayjs";
 import { DEAL_STAGES, formatMoney } from "./options";
 import { EntityAvatar } from "../components/ui";
+import { ErrorState } from "../components/feedback";
 
 const { Text } = Typography;
 
@@ -78,6 +79,10 @@ export const DealBoard = () => {
       }),
     });
   };
+
+  if (query.isError) {
+    return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  }
 
   if (isLoading) {
     return (

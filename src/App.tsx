@@ -27,6 +27,7 @@ import { authProvider } from "./authProvider";
 import { dataProvider } from "./providers/dataProvider";
 import { coreTheme } from "./theme";
 import { Header } from "./components/Header";
+import { ErrorBoundary } from "./components/feedback";
 import {
   Dashboard,
   OrganizationList,
@@ -92,7 +93,9 @@ function App() {
                     fallback={<CatchAllNavigate to="/login" />}
                   >
                     <ThemedLayout Title={CoreTitle} Header={Header}>
-                      <Outlet />
+                      <ErrorBoundary>
+                        <Outlet />
+                      </ErrorBoundary>
                     </ThemedLayout>
                   </Authenticated>
                 }
@@ -143,8 +146,16 @@ function App() {
                     <AuthPage
                       type="login"
                       title={<CoreTitle collapsed={false} />}
-                      registerLink={false}
                       forgotPasswordLink={false}
+                    />
+                  }
+                />
+                <Route
+                  path="/register"
+                  element={
+                    <AuthPage
+                      type="register"
+                      title={<CoreTitle collapsed={false} />}
                     />
                   }
                 />

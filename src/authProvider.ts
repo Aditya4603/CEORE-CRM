@@ -19,6 +19,31 @@ export const authProvider: AuthProvider = {
       error: { name: "Login failed", message: "Invalid email or password" },
     };
   },
+  register: async ({ email, password, name }) => {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email,
+      password,
+      options: { data: name ? { name } : undefined },
+    });
+    if (error) {
+      return { success: false, error };
+    }
+    // A DB trigger provisions this user's CRM tenant (crm_users row) on signup.
+    if (data?.session) {
+      // Email confirmation is off → user is signed in immediately.
+      clearAccountContext();
+      return { success: true, redirectTo: "/" };
+    }
+    // Email confirmation is on → ask them to confirm, then log in.
+    return {
+      success: true,
+      redirectTo: "/login",
+      successNotification: {
+        message: "Account created",
+        description: "Check your email to confirm, then sign in.",
+      },
+    };
+  },
   logout: async () => {
     const { error } = await supabaseClient.auth.signOut();
     clearAccountContext();
