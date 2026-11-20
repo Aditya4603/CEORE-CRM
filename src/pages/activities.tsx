@@ -30,7 +30,6 @@ import dayjs from "dayjs";
 import {
   ACTIVITY_TYPES,
   labelFor,
-  stageColor,
   contactName,
 } from "./options";
 
@@ -40,11 +39,11 @@ const dateTimeProps = {
 };
 
 const useOrgSelect = (defaultValue?: string) =>
-  useSelect({ resource: "crm_organizations", optionLabel: "name", optionValue: "id", defaultValue });
+  useSelect<{ id: string; name: string }>({ resource: "crm_organizations", optionLabel: "name", optionValue: "id", defaultValue });
 const useContactSelect = (defaultValue?: string) =>
-  useSelect({ resource: "crm_contacts", optionLabel: (c: any) => contactName(c), optionValue: "id", defaultValue });
+  useSelect<{ id: string; first_name: string; last_name: string }>({ resource: "crm_contacts", optionLabel: (c) => contactName(c), optionValue: "id", defaultValue });
 const useDealSelect = (defaultValue?: string) =>
-  useSelect({ resource: "crm_deals", optionLabel: "name", optionValue: "id", defaultValue });
+  useSelect<{ id: string; name: string }>({ resource: "crm_deals", optionLabel: "name", optionValue: "id", defaultValue });
 
 export const ActivityList = () => {
   const { tableProps } = useTable({
@@ -52,7 +51,7 @@ export const ActivityList = () => {
   });
   return (
     <List title="Activities">
-      <Table {...tableProps} rowKey="id">
+      <Table {...(tableProps as any)} rowKey="id">
         <Table.Column
           dataIndex="type"
           title="Type"

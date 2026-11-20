@@ -27,6 +27,7 @@ import {
   RelatedDeals,
   RelatedActivities,
 } from "../components/related";
+import { CompanyFinance } from "../components/CompanyFinance";
 
 const { Title } = Typography;
 
@@ -34,7 +35,7 @@ export const OrganizationList = () => {
   const { tableProps } = useTable({ sorters: { initial: [{ field: "name", order: "asc" }] } });
   return (
     <List title="Companies">
-      <Table {...tableProps} rowKey="id">
+      <Table {...(tableProps as any)} rowKey="id">
         <Table.Column
           dataIndex="name"
           title="Company"
@@ -209,6 +210,16 @@ export const OrganizationShow = () => {
               key: "deals",
               label: "Deals",
               children: <RelatedDeals organizationId={id} />,
+            },
+            {
+              key: "finance",
+              label: "Finance & Tally",
+              children: (
+                <CompanyFinance
+                  organizationId={id}
+                  tallyPartyName={record?.tally_party_name}
+                />
+              ),
             },
             {
               key: "activities",

@@ -51,7 +51,7 @@ import { RecordHeader } from "../components/RecordHeader";
 import { RelatedActivities } from "../components/related";
 
 const useOrgSelect = (defaultValue?: string) =>
-  useSelect({
+  useSelect<{ id: string; name: string }>({
     resource: "crm_organizations",
     optionLabel: "name",
     optionValue: "id",
@@ -59,9 +59,9 @@ const useOrgSelect = (defaultValue?: string) =>
   });
 
 const useContactSelect = (defaultValue?: string) =>
-  useSelect({
+  useSelect<{ id: string; first_name: string; last_name: string }>({
     resource: "crm_contacts",
-    optionLabel: (c: any) => contactName(c),
+    optionLabel: (c) => contactName(c),
     optionValue: "id",
     defaultValue,
   });
@@ -76,7 +76,7 @@ const DealTable = () => {
     sorters: { initial: [{ field: "created_at", order: "desc" }] },
   });
   return (
-    <Table {...tableProps} rowKey="id">
+    <Table {...(tableProps as any)} rowKey="id">
       <Table.Column
         dataIndex="name"
         title="Deal"

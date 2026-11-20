@@ -37,7 +37,7 @@ import { RecordHeader } from "../components/RecordHeader";
 import { RelatedActivities } from "../components/related";
 
 const useOrgSelect = (defaultValue?: string) =>
-  useSelect({
+  useSelect<{ id: string; name: string }>({
     resource: "crm_organizations",
     optionLabel: "name",
     optionValue: "id",
@@ -50,7 +50,7 @@ export const ContactList = () => {
   });
   return (
     <List title="Contacts">
-      <Table {...tableProps} rowKey="id">
+      <Table {...(tableProps as any)} rowKey="id">
         <Table.Column
           title="Name"
           render={(_, r: any) => <NameCell name={contactName(r)} subtitle={r.title} />}

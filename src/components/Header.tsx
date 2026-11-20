@@ -1,4 +1,4 @@
-import { Layout, Dropdown, Button, Space, Avatar, Typography } from "antd";
+import { Layout, Dropdown, Button, Space, Typography } from "antd";
 import {
   PlusOutlined,
   DownOutlined,
