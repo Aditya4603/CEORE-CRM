@@ -34,7 +34,7 @@ import {
   PercentageOutlined,
   CalendarOutlined,
 } from "@ant-design/icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dayjs from "dayjs";
 import {
   DEAL_STAGES,
@@ -58,12 +58,16 @@ const useOrgSelect = (defaultValue?: string) =>
     defaultValue,
   });
 
-const useContactSelect = (defaultValue?: string) =>
+const useContactSelect = (defaultValue?: string, organizationId?: string) =>
   useSelect<{ id: string; first_name: string; last_name: string }>({
     resource: "crm_contacts",
     optionLabel: (c) => contactName(c),
     optionValue: "id",
     defaultValue,
+    // When a company is chosen on the deal, only show that company's contacts.
+    filters: organizationId
+      ? [{ field: "organization_id", operator: "eq", value: organizationId }]
+      : [],
   });
 
 const dateProps = {
@@ -221,14 +225,44 @@ const DealFields = ({
   </Row>
 );
 
+// Form body that keeps Company and Primary contact interconnected: when a
+// company is selected, the contact list filters to that company and the first
+// contact is auto-filled. Lives inside <Form> so it can watch the field.
+const DealFormBody = ({ record }: { record?: any }) => {
+  const form = Form.useFormInstance();
+  const watchedOrg = Form.useWatch("organization_id", form);
+  const orgId = (watchedOrg ?? record?.organization_id) as string | undefined;
+
+  const { selectProps: orgSelectProps } = useOrgSelect(record?.organization_id);
+  const { selectProps: contactSelectProps } = useContactSelect(
+    record?.primary_contact_id,
+    orgId,
+  );
+
+  // Auto-fill primary contact from the chosen company. Keeps a valid existing
+  // choice; only picks the first contact when the current one isn't in the
+  // company (so switching companies re-points the contact).
+  useEffect(() => {
+    if (!orgId) return;
+    const opts = (contactSelectProps.options ?? []) as { value: any }[];
+    if (opts.length === 0) return;
+    const current = form.getFieldValue("primary_contact_id");
+    const stillValid = opts.some((o) => String(o.value) === String(current));
+    if (!stillValid) form.setFieldValue("primary_contact_id", opts[0]?.value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, contactSelectProps.options]);
+
+  return (
+    <DealFields orgSelectProps={orgSelectProps} contactSelectProps={contactSelectProps} />
+  );
+};
+
 export const DealCreate = () => {
   const { formProps, saveButtonProps } = useForm();
-  const { selectProps: orgSelectProps } = useOrgSelect();
-  const { selectProps: contactSelectProps } = useContactSelect();
   return (
     <Create title="New deal" saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <DealFields orgSelectProps={orgSelectProps} contactSelectProps={contactSelectProps} />
+        <DealFormBody />
       </Form>
     </Create>
   );
@@ -237,12 +271,10 @@ export const DealCreate = () => {
 export const DealEdit = () => {
   const { formProps, saveButtonProps, query } = useForm();
   const record: any = query?.data?.data;
-  const { selectProps: orgSelectProps } = useOrgSelect(record?.organization_id);
-  const { selectProps: contactSelectProps } = useContactSelect(record?.primary_contact_id);
   return (
     <Edit saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <DealFields orgSelectProps={orgSelectProps} contactSelectProps={contactSelectProps} />
+        <DealFormBody record={record} />
       </Form>
     </Edit>
   );
