@@ -14,6 +14,8 @@ import {
   ContactsOutlined,
   FundOutlined,
   CarryOutOutlined,
+  FunnelPlotOutlined,
+  CheckSquareOutlined,
 } from "@ant-design/icons";
 import { ConfigProvider, App as AntdApp } from "antd";
 import { BrowserRouter, Routes, Route, Outlet } from "react-router";
@@ -42,6 +44,11 @@ import {
   DealCreate,
   DealEdit,
   DealShow,
+  LeadList,
+  LeadCreate,
+  LeadEdit,
+  LeadShow,
+  Tasks,
   ActivityList,
   ActivityCreate,
   ActivityEdit,
@@ -110,9 +117,15 @@ function App() {
                 list: "/",
                 meta: { label: "Dashboard", icon: <DashboardOutlined /> },
               },
+              resource("crm_leads", "leads", "Leads", <FunnelPlotOutlined />),
               resource("crm_organizations", "organizations", "Companies", <TeamOutlined />),
               resource("crm_contacts", "contacts", "Contacts", <ContactsOutlined />),
               resource("crm_deals", "deals", "Deals", <FundOutlined />),
+              {
+                name: "tasks",
+                list: "/tasks",
+                meta: { label: "Tasks", icon: <CheckSquareOutlined /> },
+              },
               resource("crm_activities", "activities", "Activities", <CarryOutOutlined />),
             ]}
             options={{ syncWithLocation: true, warnWhenUnsavedChanges: true }}
@@ -133,6 +146,15 @@ function App() {
                 }
               >
                 <Route index element={<Dashboard />} />
+
+                <Route path="/leads">
+                  <Route index element={<LeadList />} />
+                  <Route path="create" element={<LeadCreate />} />
+                  <Route path="edit/:id" element={<LeadEdit />} />
+                  <Route path="show/:id" element={<LeadShow />} />
+                </Route>
+
+                <Route path="/tasks" element={<Tasks />} />
 
                 <Route path="/organizations">
                   <Route index element={<OrganizationList />} />

@@ -12,6 +12,8 @@ export {
   ContactShow,
 } from "./contacts";
 export { DealList, DealCreate, DealEdit, DealShow } from "./deals";
+export { LeadList, LeadCreate, LeadEdit, LeadShow } from "./leads";
+export { Tasks } from "./tasks";
 export {
   ActivityList,
   ActivityCreate,

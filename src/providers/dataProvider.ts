@@ -15,6 +15,7 @@ const ACCOUNT_RESOURCES = new Set([
   "crm_contacts",
   "crm_deals",
   "crm_activities",
+  "crm_leads",
   "crm_tags",
 ]);
 
@@ -24,6 +25,7 @@ const OWNER_RESOURCES = new Set([
   "crm_contacts",
   "crm_deals",
   "crm_activities",
+  "crm_leads",
 ]);
 
 async function stamp(resource: string, variables: any) {

@@ -22,6 +22,14 @@ export const CONTACT_STATUS = [
   { label: "Inactive", value: "inactive" },
 ];
 
+export const LEAD_STATUS = [
+  { label: "New", value: "new" },
+  { label: "Contacted", value: "contacted" },
+  { label: "Qualified", value: "qualified" },
+  { label: "Unqualified", value: "unqualified" },
+  { label: "Converted", value: "converted" },
+];
+
 export const ACTIVITY_TYPES = [
   { label: "Call", value: "call" },
   { label: "Meeting", value: "meeting" },
@@ -56,6 +64,11 @@ const STAGE_COLORS: Record<string, string> = {
   prospect: "cyan",
   customer: "green",
   inactive: "default",
+  // lead statuses
+  new: "default",
+  contacted: "blue",
+  unqualified: "red",
+  converted: "green",
 };
 
 export const stageColor = (v?: string) =>
