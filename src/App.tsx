@@ -32,6 +32,7 @@ import { Header } from "./components/Header";
 import { ErrorBoundary } from "./components/feedback";
 import {
   Dashboard,
+  Login,
   OrganizationList,
   OrganizationCreate,
   OrganizationEdit,
@@ -194,16 +195,7 @@ function App() {
                   </Authenticated>
                 }
               >
-                <Route
-                  path="/login"
-                  element={
-                    <AuthPage
-                      type="login"
-                      title={<CoreTitle collapsed={false} />}
-                      forgotPasswordLink={false}
-                    />
-                  }
-                />
+                <Route path="/login" element={<Login />} />
                 <Route
                   path="/register"
                   element={
