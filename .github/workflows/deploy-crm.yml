@@ -45,16 +45,22 @@ jobs:
           VITE_SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_KEY }}
 
       - name: Deploy dist/ to Hostinger (crm folder only)
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: ./dist/
-          server-dir: ./
-          # The FTP account is scoped to public_html/crm, so "./" is that folder.
-          # Keep anything that is not part of the build:
-          exclude: |
-            **/.git*
-            **/.git*/**
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # Safety: never deploy an empty build (that would wipe the live folder).
+          if [ -z "$(ls -A ./dist 2>/dev/null)" ]; then
+            echo "dist/ is empty — aborting deploy."; exit 1
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y lftp
+          # lftp handles Hostinger's FTPS (explicit TLS over OpenSSL) reliably,
+          # unlike the Node-based action which hits ECONNRESET on the data
+          # channel under the Node 24 runner. TLS stays on and the server
+          # certificate is verified. The FTP account is scoped to
+          # public_html/crm, so the login root ("./") IS the crm folder —
+          # ceore.si is never touched.
+          lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:timeout 20; set net:max-retries 3; set net:reconnect-interval-base 5; mirror -R --verbose ./dist/ ./; bye" -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER"
