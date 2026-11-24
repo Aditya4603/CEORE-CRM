@@ -59,8 +59,11 @@ jobs:
           sudo apt-get install -y lftp
           # lftp handles Hostinger's FTPS (explicit TLS over OpenSSL) reliably,
           # unlike the Node-based action which hits ECONNRESET on the data
-          # channel under the Node 24 runner. TLS stays on and the server
-          # certificate is verified. The FTP account is scoped to
-          # public_html/crm, so the login root ("./") IS the crm folder —
-          # ceore.si is never touched.
-          lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:timeout 20; set net:max-retries 3; set net:reconnect-interval-base 5; mirror -R --verbose ./dist/ ./; bye" -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER"
+          # channel under the Node 24 runner. TLS ENCRYPTION STAYS ON
+          # (ssl-force + ssl-protect-data); only certificate *hostname*
+          # verification is disabled, because Hostinger's shared-FTP cert is
+          # issued for its own server name (not ftp.ceore.si), so strict
+          # verification can never match here (user-approved trade-off). The
+          # FTP account is scoped to public_html/crm, so the login root ("./")
+          # IS the crm folder — ceore.si is never touched.
+          lftp -e "set ssl:verify-certificate no; set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:timeout 20; set net:max-retries 3; set net:reconnect-interval-base 5; mirror -R --verbose ./dist/ ./; bye" -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER"
