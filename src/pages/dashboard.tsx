@@ -1,10 +1,9 @@
-import { useList } from "@refinedev/core";
+import { useList, useGetIdentity } from "@refinedev/core";
 import { useNavigate } from "react-router";
 import {
   Row,
   Col,
   Card,
-  Statistic,
   Typography,
   Progress,
   List as AntList,
@@ -41,29 +40,53 @@ const StatCard = ({
   icon: React.ReactNode;
   accent: string;
 }) => (
-  <Card styles={{ body: { padding: 20 } }}>
+  <Card
+    className="crm-stat-card"
+    style={{ "--stat-accent": accent } as React.CSSProperties}
+    styles={{ body: { padding: "20px 22px" } }}
+  >
     <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
       <div
         style={{
-          width: 48,
-          height: 48,
-          borderRadius: 12,
-          background: `${accent}18`,
+          width: 52,
+          height: 52,
+          borderRadius: 14,
+          background: `linear-gradient(135deg, ${accent}26, ${accent}0d)`,
           color: accent,
           display: "grid",
           placeItems: "center",
-          fontSize: 22,
+          fontSize: 24,
+          flex: "0 0 auto",
         }}
       >
         {icon}
       </div>
-      <Statistic title={title} value={value as any} valueStyle={{ fontWeight: 700 }} />
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 13, color: "#6b7180", fontWeight: 500, marginBottom: 2 }}>
+          {title}
+        </div>
+        <div
+          style={{
+            fontSize: 26,
+            fontWeight: 800,
+            color: "#0f1422",
+            lineHeight: 1.1,
+            letterSpacing: "-0.02em",
+          }}
+        >
+          {value}
+        </div>
+      </div>
     </div>
   </Card>
 );
 
 export const Dashboard = () => {
   const navigate = useNavigate();
+  const { data: identity } = useGetIdentity<{ name?: string; email?: string }>();
+  const firstName = (identity?.name || identity?.email || "there").split(/[\s@]/)[0];
+  const hour = dayjs().hour();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   const { result: dealsResult, query: dealsQuery } = useList({
     resource: "crm_deals",
@@ -129,10 +152,10 @@ export const Dashboard = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Title level={3} style={{ marginBottom: 4 }}>
-        Overview
+      <Title level={3} style={{ marginBottom: 4, textTransform: "capitalize" }}>
+        {greeting}, {firstName} 👋
       </Title>
-      <Text type="secondary">Your sales pipeline at a glance</Text>
+      <Text type="secondary">Here's your sales pipeline at a glance</Text>
 
       <Row gutter={[16, 16]} style={{ marginTop: 20 }}>
         <Col xs={12} lg={6}>

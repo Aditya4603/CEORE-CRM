@@ -3,7 +3,23 @@ import { supabaseClient } from "./supabaseClient";
 import { clearAccountContext, getAccountContext } from "./identity";
 
 export const authProvider: AuthProvider = {
-  login: async ({ email, password }) => {
+  login: async ({ email, password, providerName }) => {
+    // Google (and any OAuth) sign-in: send the user to the provider, then back.
+    // The same Supabase project powers the CEORE boardroom, so a Google account
+    // used there logs straight into the CRM too.
+    if (providerName) {
+      clearAccountContext();
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: providerName,
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) {
+        return { success: false, error };
+      }
+      // supabase-js redirects the browser to the provider; we just wait for it.
+      return { success: true };
+    }
+
     const { data, error } = await supabaseClient.auth.signInWithPassword({
       email,
       password,
@@ -12,6 +28,7 @@ export const authProvider: AuthProvider = {
       return { success: false, error };
     }
     if (data?.session) {
+      clearAccountContext();
       return { success: true, redirectTo: "/" };
     }
     return {

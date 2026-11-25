@@ -9,14 +9,164 @@ body,
 body {
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  background: #f4f6fb;
+  background: #f5f7fb;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Page content cards get a soft, modern lift */
 .ant-card {
   box-shadow: 0 1px 2px rgba(16, 19, 34, 0.04),
-    0 8px 24px rgba(16, 19, 34, 0.04);
+    0 10px 30px rgba(16, 19, 34, 0.05);
   border: 1px solid #eef0f6;
+}
+.ant-card-head {
+  border-bottom: 1px solid #f2f3f8;
+  min-height: 56px;
+}
+.ant-card-head-title {
+  font-weight: 700;
+  font-size: 15.5px;
+  letter-spacing: -0.01em;
+}
+
+/* ============================================================
+   Premium app shell — sidebar, header, tables, buttons
+   ============================================================ */
+
+/* --- Sidebar: deep navy with a subtle brand glow at the top --- */
+.ant-layout-sider {
+  position: relative;
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.04);
+}
+.ant-layout-sider::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 220px;
+  background: radial-gradient(
+    120% 80% at 20% 0%,
+    rgba(55, 88, 249, 0.35),
+    rgba(34, 195, 214, 0.08) 45%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
+/* Brand title block at the top of the sidebar */
+.ant-layout-sider .ant-menu {
+  background: transparent;
+  border-inline-end: none !important;
+  padding-top: 6px;
+}
+/* Selected nav item: brand gradient + glow */
+.ant-menu-dark .ant-menu-item-selected {
+  background: linear-gradient(90deg, #3758f9 0%, #4f6bff 100%) !important;
+  box-shadow: 0 8px 20px rgba(55, 88, 249, 0.38);
+  font-weight: 600;
+}
+.ant-menu-dark .ant-menu-item {
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.ant-menu-dark .ant-menu-item .anticon {
+  font-size: 17px;
+}
+
+/* --- Top header --- */
+.ant-layout-header {
+  box-shadow: 0 1px 0 rgba(16, 19, 34, 0.05);
+}
+
+/* --- Primary buttons: eye-catching brand gradient --- */
+.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous) {
+  background: linear-gradient(135deg, #3758f9 0%, #4b6bff 55%, #3758f9 100%);
+  border: none;
+}
+.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):hover {
+  filter: brightness(1.07) saturate(1.05);
+}
+
+/* --- Tables: rounded, airy, uppercase headers --- */
+.ant-table-wrapper .ant-table {
+  border-radius: 14px;
+}
+.ant-table-wrapper .ant-table-thead > tr > th {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  border-bottom: 1px solid #f2f3f8;
+}
+.ant-table-wrapper .ant-table-tbody > tr:last-child > td {
+  border-bottom: none;
+}
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-row:hover > td {
+  background: #f5f7ff;
+}
+
+/* --- Refine list/create/edit page titles --- */
+.ant-page-header-heading-title,
+.refine-pageHeader-title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* --- Tags read as soft pills --- */
+.ant-tag {
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+/* --- Segmented (Board / List toggle) --- */
+.ant-segmented {
+  padding: 3px;
+  border-radius: 12px;
+}
+.ant-segmented .ant-segmented-item-selected {
+  box-shadow: 0 2px 8px rgba(16, 19, 34, 0.1);
+  font-weight: 600;
+}
+
+/* --- Dashboard stat cards: gradient accent + hover lift --- */
+.crm-stat-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.crm-stat-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--stat-accent, #3758f9);
+}
+.crm-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 1px 2px rgba(16, 19, 34, 0.05),
+    0 18px 40px rgba(16, 19, 34, 0.1);
+}
+
+/* --- Nice thin scrollbars --- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cdd2de transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #cdd2de;
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #b4bbcb;
+  background-clip: padding-box;
 }
 
 /* Keep forms readable: centered column instead of stretching edge-to-edge */
@@ -49,4 +199,138 @@ body {
 /* Sidebar brand title spacing */
 .ant-layout-sider .ant-menu-item {
   font-weight: 500;
+}
+
+/* ============================================================
+   Premium split-screen login
+   ============================================================ */
+.login-split {
+  min-height: 100vh;
+  display: flex;
+  background: #ffffff;
+}
+
+/* Left branded panel */
+.login-brand {
+  position: relative;
+  flex: 0 0 46%;
+  max-width: 620px;
+  overflow: hidden;
+  padding: 56px 56px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0b3fb0 0%, #2563eb 46%, #22c3d6 100%);
+}
+.login-brand-glow {
+  position: absolute;
+  top: -180px;
+  right: -140px;
+  width: 460px;
+  height: 460px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.28), transparent 70%);
+  pointer-events: none;
+}
+.login-brand-grid {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(circle at 30% 40%, black, transparent 80%);
+  pointer-events: none;
+}
+.login-brand-inner {
+  position: relative;
+  z-index: 1;
+  margin-top: 6vh;
+  max-width: 420px;
+}
+.login-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  margin-bottom: 44px;
+}
+.login-headline {
+  font-size: 40px;
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin: 0 0 18px;
+}
+.login-sub {
+  font-size: 16px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.85);
+  margin: 0 0 32px;
+}
+.login-points {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.login-points li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.95);
+}
+.login-point-ic {
+  color: #9af0e6;
+  font-size: 18px;
+  flex: 0 0 auto;
+}
+.login-brand-footer {
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Right form side */
+.login-form-side {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  background: #fbfcfe;
+}
+.login-card {
+  width: 100%;
+  max-width: 400px;
+}
+.login-mobile-brand {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #101322;
+  margin-bottom: 28px;
+}
+.login-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Stack on small screens: hide the brand panel, show a compact brand row */
+@media (max-width: 900px) {
+  .login-brand {
+    display: none;
+  }
+  .login-mobile-brand {
+    display: flex;
+  }
 }

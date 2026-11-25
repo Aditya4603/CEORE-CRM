@@ -8,5 +8,7 @@ export const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
+    // Pick up the session Google sends back in the return URL after OAuth.
+    detectSessionInUrl: true,
   },
 });

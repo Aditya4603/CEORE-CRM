@@ -1,4 +1,4 @@
-import { Layout, Dropdown, Button, Space, Typography } from "antd";
+import { Layout, Dropdown, Button, Space, Typography, Badge } from "antd";
 import {
   PlusOutlined,
   DownOutlined,
@@ -6,11 +6,14 @@ import {
   ContactsOutlined,
   FundOutlined,
   CarryOutOutlined,
+  FunnelPlotOutlined,
   LogoutOutlined,
+  BellOutlined,
 } from "@ant-design/icons";
 import { useGetIdentity, useLogout } from "@refinedev/core";
 import { useNavigate } from "react-router";
 import { EntityAvatar } from "./ui";
+import { GlobalSearch } from "./GlobalSearch";
 
 const { Text } = Typography;
 
@@ -20,11 +23,14 @@ export const Header = () => {
   const { data: identity } = useGetIdentity<{ name?: string; email?: string }>();
 
   const newItems = [
+    { key: "l", icon: <FunnelPlotOutlined />, label: "Lead", path: "/leads/create" },
     { key: "o", icon: <TeamOutlined />, label: "Company", path: "/organizations/create" },
     { key: "c", icon: <ContactsOutlined />, label: "Contact", path: "/contacts/create" },
     { key: "d", icon: <FundOutlined />, label: "Deal", path: "/deals/create" },
     { key: "a", icon: <CarryOutOutlined />, label: "Activity", path: "/activities/create" },
   ];
+
+  const displayName = identity?.name || identity?.email || "Account";
 
   return (
     <Layout.Header
@@ -38,10 +44,14 @@ export const Header = () => {
         borderBottom: "1px solid #eef0f6",
         display: "flex",
         alignItems: "center",
-        justifyContent: "flex-end",
         gap: 16,
       }}
     >
+      {/* Global search — grows to fill the left side */}
+      <div style={{ flex: 1, display: "flex", minWidth: 0 }}>
+        <GlobalSearch />
+      </div>
+
       <Dropdown
         trigger={["click"]}
         menu={{
@@ -53,17 +63,40 @@ export const Header = () => {
         }}
       >
         <Button type="primary" icon={<PlusOutlined />}>
-          <Space>
+          <Space size={6}>
             New
             <DownOutlined style={{ fontSize: 10 }} />
           </Space>
         </Button>
       </Dropdown>
 
+      <Badge dot offset={[-4, 4]} color="#e8590c">
+        <Button
+          type="text"
+          shape="circle"
+          icon={<BellOutlined style={{ fontSize: 18, color: "#55596b" }} />}
+        />
+      </Badge>
+
+      <div style={{ width: 1, height: 28, background: "#eef0f6" }} />
+
       <Dropdown
         trigger={["click"]}
         menu={{
           items: [
+            {
+              key: "who",
+              label: (
+                <div style={{ padding: "2px 2px 6px" }}>
+                  <div style={{ fontWeight: 600, color: "#101322" }}>{displayName}</div>
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    {identity?.email || ""}
+                  </Text>
+                </div>
+              ),
+              disabled: true,
+            },
+            { type: "divider" },
             {
               key: "logout",
               icon: <LogoutOutlined />,
@@ -73,11 +106,17 @@ export const Header = () => {
           ],
         }}
       >
-        <Space style={{ cursor: "pointer" }}>
-          <EntityAvatar name={identity?.name || identity?.email} size={32} />
-          <Text strong style={{ color: "#101322" }}>
-            {identity?.name || identity?.email || "Account"}
-          </Text>
+        <Space style={{ cursor: "pointer" }} size={10}>
+          <EntityAvatar name={displayName} size={34} />
+          <div style={{ lineHeight: 1.2 }} className="crm-header-who">
+            <div style={{ fontWeight: 600, color: "#101322", fontSize: 13.5 }}>
+              {displayName}
+            </div>
+            <Text type="secondary" style={{ fontSize: 11.5 }}>
+              CEORE CRM
+            </Text>
+          </div>
+          <DownOutlined style={{ fontSize: 10, color: "#9aa0ad" }} />
         </Space>
       </Dropdown>
     </Layout.Header>
