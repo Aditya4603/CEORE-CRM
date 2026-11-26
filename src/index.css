@@ -400,92 +400,27 @@ body {
 }
 
 /* ============================================================
-   Animated greeting icon (dashboard) — sunrise / sun / moon
+   Dashboard welcome header — clean eyebrow + "Welcome back"
    ============================================================ */
-.greet-icon {
-  display: inline-flex;
-  vertical-align: middle;
-  margin-left: 6px;
-  position: relative;
-  top: -2px;
+.crm-welcome {
+  margin-bottom: 20px;
 }
-/* Afternoon sun: rays slowly rotate, core gently pulses */
-.greet-sun-rays {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: greet-spin 20s linear infinite;
-}
-.greet-sun-core {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: greet-pulse 3.2s ease-in-out infinite;
-}
-@keyframes greet-spin {
-  to { transform: rotate(360deg); }
-}
-@keyframes greet-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(0.94); }
-}
-/* Morning sunrise: sun bobs up, rays shimmer */
-.greet-sunrise-sun {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: greet-rise 3.4s ease-in-out infinite;
-}
-.greet-sunrise-rays line {
-  animation: greet-shimmer 2.6s ease-in-out infinite;
-}
-.greet-sunrise-rays line:nth-child(2),
-.greet-sunrise-rays line:nth-child(4) {
-  animation-delay: 0.5s;
-}
-.greet-sunrise-rays line:nth-child(3),
-.greet-sunrise-rays line:nth-child(5) {
-  animation-delay: 1s;
-}
-@keyframes greet-rise {
-  0%, 100% { transform: translateY(1.5px); }
-  50% { transform: translateY(-1.5px); }
-}
-@keyframes greet-shimmer {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
-}
-/* Evening moon: soft glow, stars twinkle */
-.greet-moon {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: greet-moon-glow 4.5s ease-in-out infinite;
-}
-.greet-star {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: greet-twinkle 2.2s ease-in-out infinite;
-}
-.greet-star.s2 { animation-delay: 0.7s; }
-.greet-star.s3 { animation-delay: 1.3s; }
-@keyframes greet-moon-glow {
-  0%, 100% { filter: drop-shadow(0 0 0 rgba(199, 210, 254, 0)); }
-  50% { filter: drop-shadow(0 0 3px rgba(199, 210, 254, 0.85)); }
-}
-@keyframes greet-twinkle {
-  0%, 100% { opacity: 0.25; transform: scale(0.7); }
-  50% { opacity: 1; transform: scale(1); }
+.crm-eyebrow {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8b90a0;
+  margin-bottom: 2px;
 }
 
-/* Respect users who prefer reduced motion — freeze all the above */
+/* Respect users who prefer reduced motion — freeze the login panel motion */
 @media (prefers-reduced-motion: reduce) {
   .login-brand,
   .login-brand-glow,
   .login-brand-grid,
-  .login-orb,
-  .greet-sun-rays,
-  .greet-sun-core,
-  .greet-sunrise-sun,
-  .greet-sunrise-rays line,
-  .greet-moon,
-  .greet-star {
+  .login-orb {
     animation: none !important;
   }
 }
