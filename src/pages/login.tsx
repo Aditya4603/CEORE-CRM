@@ -89,6 +89,9 @@ export const Login = () => {
       <div className="login-brand">
         <div className="login-brand-glow" />
         <div className="login-brand-grid" />
+        <div className="login-orb orb1" />
+        <div className="login-orb orb2" />
+        <div className="login-orb orb3" />
         <div className="login-brand-inner">
           <div className="login-wordmark">
             <CrmMark size={30} white />

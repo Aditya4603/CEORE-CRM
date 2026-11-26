@@ -221,7 +221,9 @@ body {
   flex-direction: column;
   justify-content: space-between;
   color: #ffffff;
-  background: linear-gradient(135deg, #0b3fb0 0%, #2563eb 46%, #22c3d6 100%);
+  background: linear-gradient(135deg, #0b3fb0 0%, #2563eb 42%, #1f7ae0 68%, #22c3d6 100%);
+  background-size: 200% 200%;
+  animation: brand-gradient 18s ease infinite;
 }
 .login-brand-glow {
   position: absolute;
@@ -232,6 +234,7 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 255, 255, 0.28), transparent 70%);
   pointer-events: none;
+  animation: brand-glow-float 15s ease-in-out infinite;
 }
 .login-brand-grid {
   position: absolute;
@@ -241,6 +244,67 @@ body {
   background-size: 42px 42px;
   mask-image: radial-gradient(circle at 30% 40%, black, transparent 80%);
   pointer-events: none;
+  animation: brand-grid-pan 32s linear infinite;
+}
+
+/* Floating aurora orbs — slow, soft, premium motion */
+.login-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(48px);
+  pointer-events: none;
+  z-index: 0;
+  mix-blend-mode: screen;
+}
+.login-orb.orb1 {
+  width: 340px;
+  height: 340px;
+  left: -70px;
+  bottom: -90px;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.55), transparent 70%);
+  animation: orb-float-1 19s ease-in-out infinite;
+}
+.login-orb.orb2 {
+  width: 280px;
+  height: 280px;
+  right: -60px;
+  top: 28%;
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.5), transparent 70%);
+  animation: orb-float-2 23s ease-in-out infinite;
+}
+.login-orb.orb3 {
+  width: 220px;
+  height: 220px;
+  left: 30%;
+  top: -60px;
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.45), transparent 70%);
+  animation: orb-float-3 27s ease-in-out infinite;
+}
+
+@keyframes brand-gradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes brand-glow-float {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.85; }
+  50% { transform: translate(-26px, 36px) scale(1.14); opacity: 1; }
+}
+@keyframes brand-grid-pan {
+  0% { background-position: 0 0; }
+  100% { background-position: 42px 42px; }
+}
+@keyframes orb-float-1 {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(44px, -52px); }
+}
+@keyframes orb-float-2 {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-52px, 42px); }
+}
+@keyframes orb-float-3 {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(30px, 46px); }
 }
 .login-brand-inner {
   position: relative;
@@ -332,5 +396,96 @@ body {
   }
   .login-mobile-brand {
     display: flex;
+  }
+}
+
+/* ============================================================
+   Animated greeting icon (dashboard) — sunrise / sun / moon
+   ============================================================ */
+.greet-icon {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 6px;
+  position: relative;
+  top: -2px;
+}
+/* Afternoon sun: rays slowly rotate, core gently pulses */
+.greet-sun-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: greet-spin 20s linear infinite;
+}
+.greet-sun-core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: greet-pulse 3.2s ease-in-out infinite;
+}
+@keyframes greet-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes greet-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(0.94); }
+}
+/* Morning sunrise: sun bobs up, rays shimmer */
+.greet-sunrise-sun {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: greet-rise 3.4s ease-in-out infinite;
+}
+.greet-sunrise-rays line {
+  animation: greet-shimmer 2.6s ease-in-out infinite;
+}
+.greet-sunrise-rays line:nth-child(2),
+.greet-sunrise-rays line:nth-child(4) {
+  animation-delay: 0.5s;
+}
+.greet-sunrise-rays line:nth-child(3),
+.greet-sunrise-rays line:nth-child(5) {
+  animation-delay: 1s;
+}
+@keyframes greet-rise {
+  0%, 100% { transform: translateY(1.5px); }
+  50% { transform: translateY(-1.5px); }
+}
+@keyframes greet-shimmer {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+/* Evening moon: soft glow, stars twinkle */
+.greet-moon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: greet-moon-glow 4.5s ease-in-out infinite;
+}
+.greet-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: greet-twinkle 2.2s ease-in-out infinite;
+}
+.greet-star.s2 { animation-delay: 0.7s; }
+.greet-star.s3 { animation-delay: 1.3s; }
+@keyframes greet-moon-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(199, 210, 254, 0)); }
+  50% { filter: drop-shadow(0 0 3px rgba(199, 210, 254, 0.85)); }
+}
+@keyframes greet-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+/* Respect users who prefer reduced motion — freeze all the above */
+@media (prefers-reduced-motion: reduce) {
+  .login-brand,
+  .login-brand-glow,
+  .login-brand-grid,
+  .login-orb,
+  .greet-sun-rays,
+  .greet-sun-core,
+  .greet-sunrise-sun,
+  .greet-sunrise-rays line,
+  .greet-moon,
+  .greet-star {
+    animation: none !important;
   }
 }
