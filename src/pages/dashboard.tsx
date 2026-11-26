@@ -81,12 +81,53 @@ const StatCard = ({
   </Card>
 );
 
+// Small time-of-day symbol for the greeting eyebrow — sunrise / sun / moon.
+const EyebrowIcon = ({ period }: { period: "morning" | "afternoon" | "evening" }) => {
+  if (period === "evening") {
+    return (
+      <svg className="crm-eyebrow-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M21 12.9A9 9 0 1 1 11.1 3a7 7 0 0 0 9.9 9.9z" fill="#7b86c4" />
+      </svg>
+    );
+  }
+  if (period === "morning") {
+    return (
+      <svg className="crm-eyebrow-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f3a712" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+        <path d="M6 16a6 6 0 0 1 12 0" fill="#f3a7121f" />
+        <line x1="3" y1="16" x2="21" y2="16" />
+        <line x1="12" y1="3" x2="12" y2="5.5" />
+        <line x1="5" y1="8.6" x2="6.8" y2="10.3" />
+        <line x1="19" y1="8.6" x2="17.2" y2="10.3" />
+      </svg>
+    );
+  }
+  // afternoon — full sun with slowly rotating rays
+  return (
+    <svg className="crm-eyebrow-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f3a712" strokeWidth="2" strokeLinecap="round" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="12" cy="12" r="4.2" fill="#f3a7121f" />
+      <g className="eb-rays">
+        <line x1="12" y1="1.8" x2="12" y2="4.4" />
+        <line x1="12" y1="19.6" x2="12" y2="22.2" />
+        <line x1="1.8" y1="12" x2="4.4" y2="12" />
+        <line x1="19.6" y1="12" x2="22.2" y2="12" />
+        <line x1="4.7" y1="4.7" x2="6.6" y2="6.6" />
+        <line x1="17.4" y1="17.4" x2="19.3" y2="19.3" />
+        <line x1="19.3" y1="4.7" x2="17.4" y2="6.6" />
+        <line x1="6.6" y1="17.4" x2="4.7" y2="19.3" />
+      </g>
+    </svg>
+  );
+};
+
 export const Dashboard = () => {
   const navigate = useNavigate();
   const { data: identity } = useGetIdentity<{ name?: string; email?: string }>();
   const firstName = (identity?.name || identity?.email || "there").split(/[\s@]/)[0];
   const hour = dayjs().hour();
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const period: "morning" | "afternoon" | "evening" =
+    hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+  const greeting =
+    period === "morning" ? "Good morning" : period === "afternoon" ? "Good afternoon" : "Good evening";
 
   const { result: dealsResult, query: dealsQuery } = useList({
     resource: "crm_deals",
@@ -153,7 +194,10 @@ export const Dashboard = () => {
   return (
     <div style={{ padding: 24 }}>
       <div className="crm-welcome">
-        <span className="crm-eyebrow">{greeting}</span>
+        <span className="crm-eyebrow">
+          <EyebrowIcon period={period} />
+          {greeting}
+        </span>
         <Title level={2} style={{ margin: "2px 0 4px", textTransform: "capitalize" }}>
           Welcome back, {firstName}
         </Title>

@@ -92,6 +92,21 @@ export const Login = () => {
         <div className="login-orb orb1" />
         <div className="login-orb orb2" />
         <div className="login-orb orb3" />
+        <div className="login-particles">
+          {Array.from({ length: 18 }).map((_, i) => (
+            <span
+              key={i}
+              className="login-particle"
+              style={{
+                left: `${(i * 5.5 + 3) % 100}%`,
+                width: `${4 + (i % 4) * 2}px`,
+                height: `${4 + (i % 4) * 2}px`,
+                animationDuration: `${10 + (i % 6) * 2.4}s`,
+                animationDelay: `${(i * 0.7) % 9}s`,
+              }}
+            />
+          ))}
+        </div>
         <div className="login-brand-inner">
           <div className="login-wordmark">
             <CrmMark size={30} white />
