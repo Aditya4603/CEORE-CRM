@@ -445,27 +445,40 @@ body {
   position: absolute;
   bottom: -14px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.6);
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
   animation-name: particle-rise;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
 @keyframes particle-rise {
   0% { transform: translateY(0) translateX(0); opacity: 0; }
-  12% { opacity: 0.85; }
-  85% { opacity: 0.55; }
-  100% { transform: translateY(-720px) translateX(28px); opacity: 0; }
+  12% { opacity: 0.9; }
+  85% { opacity: 0.6; }
+  100% { transform: translateY(-740px) translateX(30px); opacity: 0; }
 }
 
-/* Respect users who prefer reduced motion — freeze all panel motion */
-@media (prefers-reduced-motion: reduce) {
-  .login-brand,
-  .login-brand-glow,
-  .login-brand-grid,
-  .login-orb,
-  .login-particle,
-  .eb-rays {
-    animation: none !important;
-  }
+/* ============================================================
+   CRM-themed growth chart behind the brand text (animated)
+   ============================================================ */
+.login-chart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+.login-chart-line {
+  stroke-dasharray: 1300;
+  stroke-dashoffset: 1300;
+  animation: chart-draw 7s ease-in-out infinite;
+}
+@keyframes chart-draw {
+  0% { stroke-dashoffset: 1300; }
+  55% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 0; }
+}
+.login-chart-dot {
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.95));
 }

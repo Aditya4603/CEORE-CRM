@@ -93,20 +93,62 @@ export const Login = () => {
         <div className="login-orb orb2" />
         <div className="login-orb orb3" />
         <div className="login-particles">
-          {Array.from({ length: 18 }).map((_, i) => (
+          {Array.from({ length: 22 }).map((_, i) => (
             <span
               key={i}
               className="login-particle"
               style={{
-                left: `${(i * 5.5 + 3) % 100}%`,
-                width: `${4 + (i % 4) * 2}px`,
-                height: `${4 + (i % 4) * 2}px`,
-                animationDuration: `${10 + (i % 6) * 2.4}s`,
-                animationDelay: `${(i * 0.7) % 9}s`,
+                left: `${(i * 4.5 + 3) % 100}%`,
+                width: `${5 + (i % 4) * 2}px`,
+                height: `${5 + (i % 4) * 2}px`,
+                animationDuration: `${9 + (i % 6) * 2.2}s`,
+                animationDelay: `${(i * 0.6) % 9}s`,
               }}
             />
           ))}
         </div>
+
+        {/* CRM-themed motion: a climbing "business growth" chart that
+            continuously draws itself, with a glowing dot tracing the line. */}
+        <svg
+          className="login-chart"
+          viewBox="0 0 620 720"
+          preserveAspectRatio="xMidYMax slice"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="loginChartFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#ffffff" stopOpacity="0.16" />
+              <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path
+            className="login-chart-area"
+            d="M0,580 L90,540 L180,560 L270,460 L360,490 L450,360 L540,390 L620,250 L620,720 L0,720 Z"
+            fill="url(#loginChartFill)"
+          />
+          <path
+            className="login-chart-line"
+            d="M0,580 L90,540 L180,560 L270,460 L360,490 L450,360 L540,390 L620,250"
+            fill="none"
+            stroke="#e0ecff"
+            strokeOpacity="0.6"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle className="login-chart-dot" r="5.5" fill="#ffffff">
+            <animateMotion
+              dur="7s"
+              repeatCount="indefinite"
+              keyPoints="0;1;1"
+              keyTimes="0;0.75;1"
+              calcMode="linear"
+              path="M0,580 L90,540 L180,560 L270,460 L360,490 L450,360 L540,390 L620,250"
+            />
+          </circle>
+        </svg>
+
         <div className="login-brand-inner">
           <div className="login-wordmark">
             <CrmMark size={30} white />
