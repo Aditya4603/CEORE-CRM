@@ -4,7 +4,6 @@ import {
   ThemedLayout,
   ThemedTitle,
   ErrorComponent,
-  AuthPage,
   useNotificationProvider,
 } from "@refinedev/antd";
 import "@refinedev/antd/dist/reset.css";
@@ -33,6 +32,7 @@ import { ErrorBoundary } from "./components/feedback";
 import {
   Dashboard,
   Login,
+  Register,
   OrganizationList,
   OrganizationCreate,
   OrganizationEdit,
@@ -196,15 +196,7 @@ function App() {
                 }
               >
                 <Route path="/login" element={<Login />} />
-                <Route
-                  path="/register"
-                  element={
-                    <AuthPage
-                      type="register"
-                      title={<CoreTitle collapsed={false} />}
-                    />
-                  }
-                />
+                <Route path="/register" element={<Register />} />
               </Route>
             </Routes>
           </Refine>

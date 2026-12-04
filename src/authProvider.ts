@@ -45,6 +45,19 @@ export const authProvider: AuthProvider = {
     if (error) {
       return { success: false, error };
     }
+    // Supabase hides "email already registered" (to avoid account enumeration) by
+    // returning a user with an empty identities array and no session. Surface it
+    // clearly instead of a silent no-op.
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return {
+        success: false,
+        error: {
+          name: "Email already in use",
+          message:
+            "An account with this email already exists. Please sign in instead — if you signed up with Google, use Continue with Google.",
+        },
+      };
+    }
     // A DB trigger provisions this user's CRM tenant (crm_users row) on signup.
     if (data?.session) {
       // Email confirmation is off → user is signed in immediately.
