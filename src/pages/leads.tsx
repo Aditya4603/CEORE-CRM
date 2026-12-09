@@ -4,7 +4,6 @@ import {
   Edit,
   Show,
   useTable,
-  useForm,
   EditButton,
   ShowButton,
   DeleteButton,
@@ -15,17 +14,14 @@ import {
   Table,
   Space,
   Form,
-  Input,
-  Row,
-  Col,
-  Select,
-  InputNumber,
   Button,
   Popconfirm,
   Tag,
   Descriptions,
   Card,
   App,
+  Input,
+  Select,
 } from "antd";
 import {
   ThunderboltOutlined,
@@ -33,27 +29,85 @@ import {
   PhoneOutlined,
   DollarOutlined,
   ShopOutlined,
+  UploadOutlined,
+  ApiOutlined,
 } from "@ant-design/icons";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import {
   LEAD_STATUS,
   LEAD_SOURCES,
-  CURRENCIES,
   labelFor,
   contactName,
 } from "./options";
 import { NameCell, StatusPill, Money } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
+import {
+  FieldDetails,
+  FieldFormBody,
+  FieldValue,
+  useFieldForm,
+  useMembers,
+  useModuleFields,
+} from "../components/fieldForm";
 
 // ---- List ----------------------------------------------------------------
+const COLS_KEY = "crm.leads.columns";
+const SEARCH_FIELDS = ["first_name", "last_name", "email", "phone", "mobile", "company_name"];
+
 export const LeadList = () => {
-  const { tableProps } = useTable({
+  const navigate = useNavigate();
+  const { tableProps, setFilters } = useTable({
     sorters: { initial: [{ field: "created_at", order: "desc" }] },
   });
+  const { fields } = useModuleFields("leads");
+  const members = useMembers();
+  // Extra columns the user picked (Zoho-style column chooser), kept per browser.
+  const [extra, setExtra] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem(COLS_KEY) || "[]"); } catch { return []; }
+  });
+  const pickExtra = (v: string[]) => { setExtra(v); localStorage.setItem(COLS_KEY, JSON.stringify(v)); };
+  const shown = new Set(["first_name", "last_name", "company_name", "status", "source", "est_value"]);
+  const extraFields = extra.map((a) => fields.find((f) => f.api_name === a)).filter(Boolean) as any[];
+
   return (
-    <List title="Leads">
-      <Table {...(tableProps as any)} rowKey="id">
+    <List
+      title="Leads"
+      headerButtons={({ defaultButtons }) => (
+        <>
+          <Button icon={<ApiOutlined />} onClick={() => navigate("/leads/webhook")}>Webhook</Button>
+          <Button icon={<UploadOutlined />} onClick={() => navigate("/leads/import")}>Import</Button>
+          {defaultButtons}
+        </>
+      )}
+    >
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Input.Search
+          allowClear
+          placeholder="Search name, email, phone, company"
+          style={{ width: 320 }}
+          onSearch={(q) =>
+            setFilters(
+              q.trim()
+                ? [{ operator: "or", value: SEARCH_FIELDS.map((field) => ({ field, operator: "contains", value: q.trim() })) }]
+                : [],
+              "replace",
+            )
+          }
+        />
+        <Select
+          mode="multiple"
+          allowClear
+          maxTagCount={2}
+          placeholder="More columns"
+          style={{ minWidth: 260 }}
+          value={extra}
+          onChange={pickExtra}
+          optionFilterProp="label"
+          options={fields.filter((f) => !shown.has(f.api_name)).map((f) => ({ label: f.label, value: f.api_name }))}
+        />
+      </Space>
+      <Table {...(tableProps as any)} rowKey="id" scroll={{ x: "max-content" }}>
         <Table.Column
           title="Lead"
           render={(_, r: any) => (
@@ -84,6 +138,13 @@ export const LeadList = () => {
           sorter
           render={(v, r: any) => <Money value={v} currency={r.currency} />}
         />
+        {extraFields.map((f) => (
+          <Table.Column
+            key={f.api_name}
+            title={f.label}
+            render={(_, r: any) => <FieldValue f={f} record={r} members={members} />}
+          />
+        ))}
         <Table.Column
           title=""
           dataIndex="actions"
@@ -101,93 +162,24 @@ export const LeadList = () => {
   );
 };
 
-// ---- Shared form fields --------------------------------------------------
-const LeadFields = () => (
-  <Row gutter={16}>
-    <Col xs={24} md={12}>
-      <Form.Item
-        label="First name"
-        name="first_name"
-        rules={[{ required: true, message: "First name is required" }]}
-      >
-        <Input placeholder="e.g. Ravi" />
-      </Form.Item>
-    </Col>
-    <Col xs={24} md={12}>
-      <Form.Item label="Last name" name="last_name">
-        <Input placeholder="e.g. Kumar" />
-      </Form.Item>
-    </Col>
-    <Col xs={24} md={12}>
-      <Form.Item label="Company (prospect)" name="company_name">
-        <Input placeholder="Their company — no record needed yet" />
-      </Form.Item>
-    </Col>
-    <Col xs={24} md={12}>
-      <Form.Item label="Job title" name="title">
-        <Input placeholder="e.g. Purchase Manager" />
-      </Form.Item>
-    </Col>
-    <Col xs={24} md={12}>
-      <Form.Item label="Email" name="email">
-        <Input type="email" />
-      </Form.Item>
-    </Col>
-    <Col xs={24} md={12}>
-      <Form.Item label="Phone" name="phone">
-        <Input />
-      </Form.Item>
-    </Col>
-    <Col xs={24} md={8}>
-      <Form.Item label="Status" name="status" initialValue="new">
-        <Select options={LEAD_STATUS} />
-      </Form.Item>
-    </Col>
-    <Col xs={24} md={8}>
-      <Form.Item label="Source" name="source">
-        <Select options={LEAD_SOURCES} allowClear placeholder="How did we meet?" />
-      </Form.Item>
-    </Col>
-    <Col xs={12} md={5}>
-      <Form.Item label="Est. value" name="est_value" initialValue={0}>
-        <InputNumber
-          style={{ width: "100%" }}
-          min={0}
-          formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}
-          parser={(v) => (v ? Number(v.replace(/,/g, "")) : 0) as any}
-        />
-      </Form.Item>
-    </Col>
-    <Col xs={12} md={3}>
-      <Form.Item label="Currency" name="currency" initialValue="INR">
-        <Select options={CURRENCIES} />
-      </Form.Item>
-    </Col>
-    <Col xs={24}>
-      <Form.Item label="Notes" name="notes">
-        <Input.TextArea rows={3} placeholder="Context, requirements, next step…" />
-      </Form.Item>
-    </Col>
-  </Row>
-);
-
+// ---- Create / Edit: fields come from Settings (crm_fields) ----------------
 export const LeadCreate = () => {
-  const { formProps, saveButtonProps } = useForm();
+  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("leads");
   return (
     <Create title="New lead" saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <LeadFields />
+        <FieldFormBody module={module} fields={fields} isLoading={isLoading} isCreate />
       </Form>
     </Create>
   );
 };
 
 export const LeadEdit = () => {
-  const { formProps, saveButtonProps } = useForm();
+  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("leads");
   return (
     <Edit saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <LeadFields />
+        <FieldFormBody module={module} fields={fields} isLoading={isLoading} />
       </Form>
     </Edit>
   );
@@ -323,11 +315,8 @@ export const LeadShow = () => {
         ]}
       />
       <Card styles={{ body: { paddingTop: 8 } }}>
+        <FieldDetails moduleApi="leads" record={record} />
         <Descriptions column={1} size="small">
-          <Descriptions.Item label="Source">
-            {labelFor(LEAD_SOURCES, record?.source)}
-          </Descriptions.Item>
-          <Descriptions.Item label="Notes">{record?.notes || "—"}</Descriptions.Item>
           <Descriptions.Item label="Created">
             {record?.created_at ? <DateField value={record.created_at} /> : "—"}
           </Descriptions.Item>

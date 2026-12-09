@@ -15,6 +15,8 @@ export {
 } from "./contacts";
 export { DealList, DealCreate, DealEdit, DealShow } from "./deals";
 export { LeadList, LeadCreate, LeadEdit, LeadShow } from "./leads";
+export { LeadImport } from "./leadImport";
+export { LeadWebhook } from "./leadWebhook";
 export { Tasks } from "./tasks";
 export {
   ActivityList,
