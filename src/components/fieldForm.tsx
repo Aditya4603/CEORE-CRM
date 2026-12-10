@@ -91,7 +91,7 @@ export function useMembers(): Option[] {
   }, [members, me]);
 }
 
-function usePipelines() {
+export function usePipelines() {
   const { result: p } = useList({
     resource: "crm_pipelines",
     sorters: [{ field: "position", order: "asc" }],
@@ -177,6 +177,37 @@ const LookupSelect = ({
 
   return (
     <Select {...(selectProps as any)} value={value} onChange={onChange} allowClear placeholder="Search…" />
+  );
+};
+
+// Multi-pick of records (e.g. Company is Acme, Beta) for list filters.
+// onChange also gives the picked names so filter chips can show them.
+export const LookupFilterSelect = ({
+  target,
+  value,
+  onChange,
+}: {
+  target: string;
+  value?: string[];
+  onChange: (v: string[], labels: string[]) => void;
+}) => {
+  const cfg = LOOKUPS[target];
+  const { selectProps } = useSelect<any>({
+    resource: cfg?.resource ?? "crm_organizations",
+    optionLabel: (cfg?.label ?? ((r: any) => r?.name)) as any,
+    optionValue: ((r: any) => r.id) as any,
+    defaultValue: value,
+    onSearch: cfg?.search,
+  });
+  return (
+    <Select
+      {...(selectProps as any)}
+      mode="multiple"
+      style={{ width: "100%" }}
+      value={value ?? []}
+      placeholder="Search…"
+      onChange={(v: string[], opts: any) => onChange(v, ((opts as any[]) || []).map((o) => String(o?.label ?? "")))}
+    />
   );
 };
 

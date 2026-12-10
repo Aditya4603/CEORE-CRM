@@ -3,30 +3,23 @@ import {
   Create,
   Edit,
   Show,
-  useTable,
-  EditButton,
-  ShowButton,
-  DeleteButton,
   DateField,
 } from "@refinedev/antd";
 import { useShow, useOne } from "@refinedev/core";
 import {
-  Table,
   Space,
   Form,
   Descriptions,
-  Segmented,
   Tabs,
   Card,
 } from "antd";
 import {
-  AppstoreOutlined,
-  UnorderedListOutlined,
   DollarOutlined,
   PercentageOutlined,
   CalendarOutlined,
 } from "@ant-design/icons";
-import { useState } from "react";
+import dayjs from "dayjs";
+import { ModuleList } from "../components/moduleList";
 import {
   DEAL_STAGES,
   DEAL_STATUS,
@@ -39,85 +32,39 @@ import { RecordHeader } from "../components/RecordHeader";
 import { RelatedActivities } from "../components/related";
 import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
 
-const DealTable = () => {
-  const { tableProps } = useTable({
-    sorters: { initial: [{ field: "created_at", order: "desc" }] },
-  });
-  return (
-    <Table {...(tableProps as any)} rowKey="id">
-      <Table.Column
-        dataIndex="name"
-        title="Deal"
-        sorter
-        render={(v: string) => <NameCell name={v} square />}
-      />
-      <Table.Column
-        dataIndex="stage"
-        title="Stage"
-        render={(v: string) => <StatusPill value={v} options={DEAL_STAGES} />}
-      />
-      <Table.Column
-        dataIndex="value"
-        title="Value"
-        align="right"
-        sorter
-        render={(v, r: any) => <Money value={v} currency={r.currency} />}
-      />
-      <Table.Column
-        dataIndex="probability"
-        title="Prob."
-        align="right"
-        render={(v) => (v != null ? `${v}%` : "—")}
-      />
-      <Table.Column
-        dataIndex="expected_close_date"
-        title="Expected close"
-        render={(v: string) => (v ? <DateField value={v} format="DD MMM YYYY" /> : "—")}
-      />
-      <Table.Column
-        dataIndex="status"
-        title="Status"
-        render={(v: string) => <StatusPill value={v} options={DEAL_STATUS} />}
-      />
-      <Table.Column
-        title=""
-        dataIndex="actions"
-        width={120}
-        render={(_, record: any) => (
-          <Space>
-            <ShowButton hideText size="small" recordItemId={record.id} />
-            <EditButton hideText size="small" recordItemId={record.id} />
-            <DeleteButton hideText size="small" recordItemId={record.id} />
-          </Space>
-        )}
-      />
-    </Table>
-  );
-};
-
-export const DealList = () => {
-  const [view, setView] = useState<"board" | "list">("board");
-  return (
-    <List
-      title="Deals"
-      headerButtons={({ defaultButtons }) => (
-        <>
-          <Segmented
-            value={view}
-            onChange={(v) => setView(v as "board" | "list")}
-            options={[
-              { label: "Board", value: "board", icon: <AppstoreOutlined /> },
-              { label: "List", value: "list", icon: <UnorderedListOutlined /> },
-            ]}
-          />
-          {defaultButtons}
-        </>
-      )}
-    >
-      {view === "board" ? <DealBoard /> : <DealTable />}
-    </List>
-  );
-};
+export const DealList = () => (
+  <List title="Deals">
+    <ModuleList
+      moduleApi="deals"
+      resource="crm_deals"
+      plural="Deals"
+      searchFields={["name"]}
+      searchPlaceholder="Search deal name"
+      defaultSort={[{ field: "created_at", order: "desc" }]}
+      defaultLayout="kanban"
+      boardLabel="Board"
+      baseKeys={["name", "stage", "value", "probability", "expected_close_date", "status"]}
+      extraViews={[
+        { id: "open", name: "Open Deals", state: { conds: [{ field: "status", op: "in", value: ["open"] }] } },
+        { id: "closing", name: "Closing this month", state: { conds: [
+          { field: "status", op: "in", value: ["open"] },
+          { field: "expected_close_date", op: "between",
+            value: [dayjs().startOf("month").format("YYYY-MM-DD"), dayjs().endOf("month").format("YYYY-MM-DD")] },
+        ] } },
+      ]}
+      baseColumns={() => [
+        { title: "Deal", sortField: "name", render: (r) => <NameCell name={r.name} square /> },
+        { title: "Stage", sortField: "stage", render: (r) => <StatusPill value={r.stage} options={DEAL_STAGES} /> },
+        { title: "Value", sortField: "value", align: "right", render: (r) => <Money value={r.value} currency={r.currency} /> },
+        { title: "Prob.", sortField: "probability", align: "right", render: (r) => (r.probability != null ? `${r.probability}%` : "—") },
+        { title: "Expected close", sortField: "expected_close_date",
+          render: (r) => (r.expected_close_date ? <DateField value={r.expected_close_date} format="DD MMM YYYY" /> : "—") },
+        { title: "Status", sortField: "status", render: (r) => <StatusPill value={r.status} options={DEAL_STATUS} /> },
+      ]}
+      board={(filters) => <DealBoard filters={filters} />}
+    />
+  </List>
+);
 
 // Create / Edit: fields (incl. Pipeline -> Stage) come from Settings (crm_fields).
 // Company -> Contact linking lives in the shared lookup field.

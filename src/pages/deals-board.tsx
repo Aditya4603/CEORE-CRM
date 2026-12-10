@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useList, useUpdate } from "@refinedev/core";
+import type { CrudFilter } from "@refinedev/core";
 import { useNavigate } from "react-router";
 import { Card, Typography, Spin, Empty } from "antd";
 import dayjs from "dayjs";
@@ -21,7 +22,7 @@ type Deal = {
   expected_close_date?: string;
 };
 
-export const DealBoard = () => {
+export const DealBoard = ({ filters = [] }: { filters?: CrudFilter[] }) => {
   const navigate = useNavigate();
   const { mutate: update } = useUpdate();
   const [dragId, setDragId] = useState<string | null>(null);
@@ -29,6 +30,7 @@ export const DealBoard = () => {
 
   const { result, query } = useList<Deal>({
     resource: "crm_deals",
+    filters,
     pagination: { pageSize: 500 },
   });
   const { result: orgResult } = useList({

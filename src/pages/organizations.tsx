@@ -3,17 +3,13 @@ import {
   Create,
   Edit,
   Show,
-  useTable,
   useForm,
-  EditButton,
-  ShowButton,
-  DeleteButton,
   EmailField,
   UrlField,
   DateField,
 } from "@refinedev/antd";
 import { useShow } from "@refinedev/core";
-import { Table, Space, Form, Input, Row, Col, Typography, Descriptions, Tabs, Card } from "antd";
+import { Form, Input, Row, Col, Typography, Descriptions, Tabs, Card } from "antd";
 import {
   GlobalOutlined,
   MailOutlined,
@@ -28,43 +24,30 @@ import {
   RelatedActivities,
 } from "../components/related";
 import { CompanyFinance } from "../components/CompanyFinance";
+import { ModuleList } from "../components/moduleList";
 
 const { Title } = Typography;
 
-export const OrganizationList = () => {
-  const { tableProps } = useTable({ sorters: { initial: [{ field: "name", order: "asc" }] } });
-  return (
-    <List title="Companies">
-      <Table {...(tableProps as any)} rowKey="id">
-        <Table.Column
-          dataIndex="name"
-          title="Company"
-          sorter
-          render={(v: string, r: any) => <NameCell name={v} subtitle={r.industry} square />}
-        />
-        <Table.Column dataIndex="industry" title="Industry" responsive={["lg"]} />
-        <Table.Column dataIndex="city" title="City" />
-        <Table.Column
-          dataIndex="email"
-          title="Email"
-          render={(v: string) => (v ? <EmailField value={v} /> : "—")}
-        />
-        <Table.Column dataIndex="phone" title="Phone" render={(v) => v || "—"} />
-        <Table.Column
-          title="Actions"
-          dataIndex="actions"
-          render={(_, record: any) => (
-            <Space>
-              <ShowButton hideText size="small" recordItemId={record.id} />
-              <EditButton hideText size="small" recordItemId={record.id} />
-              <DeleteButton hideText size="small" recordItemId={record.id} />
-            </Space>
-          )}
-        />
-      </Table>
-    </List>
-  );
-};
+export const OrganizationList = () => (
+  <List title="Companies">
+    <ModuleList
+      moduleApi="organizations"
+      resource="crm_organizations"
+      plural="Companies"
+      searchFields={["name", "email", "phone", "city", "industry"]}
+      searchPlaceholder="Search company, email, phone, city"
+      defaultSort={[{ field: "name", order: "asc" }]}
+      baseKeys={["name", "industry", "city", "email", "phone"]}
+      baseColumns={() => [
+        { title: "Company", sortField: "name", render: (r) => <NameCell name={r.name} subtitle={r.industry} square /> },
+        { title: "Industry", sortField: "industry", responsive: ["lg"], render: (r) => r.industry || "—" },
+        { title: "City", sortField: "city", render: (r) => r.city || "—" },
+        { title: "Email", sortField: "email", render: (r) => (r.email ? <EmailField value={r.email} /> : "—") },
+        { title: "Phone", sortField: "phone", render: (r) => r.phone || "—" },
+      ]}
+    />
+  </List>
+);
 
 const OrganizationForm = () => (
   <>

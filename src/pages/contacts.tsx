@@ -3,19 +3,13 @@ import {
   Create,
   Edit,
   Show,
-  useTable,
   useForm,
   useSelect,
-  EditButton,
-  ShowButton,
-  DeleteButton,
   EmailField,
   DateField,
 } from "@refinedev/antd";
 import { useShow, useOne } from "@refinedev/core";
 import {
-  Table,
-  Space,
   Form,
   Input,
   Row,
@@ -35,6 +29,7 @@ import {
 import { NameCell, StatusPill } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
 import { RelatedActivities } from "../components/related";
+import { ModuleList, fieldOptions } from "../components/moduleList";
 
 const useOrgSelect = (defaultValue?: string) =>
   useSelect<{ id: string; name: string }>({
@@ -44,44 +39,27 @@ const useOrgSelect = (defaultValue?: string) =>
     defaultValue,
   });
 
-export const ContactList = () => {
-  const { tableProps } = useTable({
-    sorters: { initial: [{ field: "created_at", order: "desc" }] },
-  });
-  return (
-    <List title="Contacts">
-      <Table {...(tableProps as any)} rowKey="id">
-        <Table.Column
-          title="Name"
-          render={(_, r: any) => <NameCell name={contactName(r)} subtitle={r.title} />}
-        />
-        <Table.Column dataIndex="title" title="Title" responsive={["lg"]} render={(v) => v || "—"} />
-        <Table.Column
-          dataIndex="email"
-          title="Email"
-          render={(v: string) => (v ? <EmailField value={v} /> : "—")}
-        />
-        <Table.Column dataIndex="phone" title="Phone" render={(v) => v || "—"} />
-        <Table.Column
-          dataIndex="status"
-          title="Status"
-          render={(v: string) => <StatusPill value={v} options={CONTACT_STATUS} />}
-        />
-        <Table.Column
-          title="Actions"
-          dataIndex="actions"
-          render={(_, record: any) => (
-            <Space>
-              <ShowButton hideText size="small" recordItemId={record.id} />
-              <EditButton hideText size="small" recordItemId={record.id} />
-              <DeleteButton hideText size="small" recordItemId={record.id} />
-            </Space>
-          )}
-        />
-      </Table>
-    </List>
-  );
-};
+export const ContactList = () => (
+  <List title="Contacts">
+    <ModuleList
+      moduleApi="contacts"
+      resource="crm_contacts"
+      plural="Contacts"
+      searchFields={["first_name", "last_name", "email", "phone", "mobile", "title"]}
+      searchPlaceholder="Search name, email, phone, title"
+      defaultSort={[{ field: "created_at", order: "desc" }]}
+      baseKeys={["first_name", "last_name", "title", "email", "phone", "status"]}
+      baseColumns={(fields) => [
+        { title: "Name", sortField: "last_name", render: (r) => <NameCell name={contactName(r)} subtitle={r.title} /> },
+        { title: "Title", sortField: "title", responsive: ["lg"], render: (r) => r.title || "—" },
+        { title: "Email", sortField: "email", render: (r) => (r.email ? <EmailField value={r.email} /> : "—") },
+        { title: "Phone", sortField: "phone", render: (r) => r.phone || "—" },
+        { title: "Status", sortField: "status",
+          render: (r) => <StatusPill value={r.status} options={fieldOptions(fields, "status", CONTACT_STATUS)} /> },
+      ]}
+    />
+  </List>
+);
 
 const ContactFields = ({ orgSelectProps }: { orgSelectProps: any }) => (
   <>

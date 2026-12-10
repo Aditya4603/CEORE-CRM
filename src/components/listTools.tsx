@@ -24,9 +24,9 @@ import {
 } from "antd";
 import { DeleteOutlined, FilterOutlined, PlusOutlined, SaveOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
-import type { FieldDef } from "./fieldForm";
+import { LookupFilterSelect, usePipelines, type FieldDef } from "./fieldForm";
 
-export type Cond = { field: string; op: string; value?: any };
+export type Cond = { field: string; op: string; value?: any; labels?: string[] };
 export type ViewState = { conds: Cond[]; sorters: CrudSort[]; columns: string[]; layout: "list" | "kanban" };
 type Option = { label: string; value: string };
 
@@ -44,7 +44,7 @@ export const fieldPath = (f: FieldDef) => (f.is_system ? f.api_name : `custom_fi
 
 const KIND: Record<string, string> = {
   text: "text", textarea: "text", email: "text", phone: "text", url: "text",
-  picklist: "list", multiselect: "list", user: "list", lookup: "list",
+  picklist: "list", multiselect: "list", user: "list", lookup: "list", pipeline: "list", stage: "list",
   number: "num", decimal: "num", currency: "num", percent: "num",
   date: "date", datetime: "date", checkbox: "bool",
 };
@@ -142,14 +142,24 @@ export function condsToFilters(conds: Cond[], fields: FieldDef[]): CrudFilter[] 
 // ---- Value input for one condition -----------------------------------------
 const ValueInput = ({
   cond, f, members, onChange,
-}: { cond: Cond; f?: FieldDef; members: Option[]; onChange: (v: any) => void }) => {
+}: { cond: Cond; f?: FieldDef; members: Option[]; onChange: (v: any, labels?: string[]) => void }) => {
+  const { pipelines, stages } = usePipelines();
   if (!f || NO_VALUE.has(cond.op)) return null;
   const kind = kindOf(f);
+  if (f.field_type === "lookup")
+    return <LookupFilterSelect target={f.options?.target} value={cond.value} onChange={onChange} />;
   if (kind === "list") {
-    const opts: Option[] = f.field_type === "user" ? members : Array.isArray(f.options) ? f.options : [];
+    let opts: Option[] = Array.isArray(f.options) ? f.options : [];
+    if (f.field_type === "user") opts = members;
+    if (f.field_type === "pipeline") opts = pipelines.map((p) => ({ label: p.name, value: p.id }));
+    if (f.field_type === "stage") {
+      const seen = new Set<string>();
+      opts = stages.filter((s) => !seen.has(s.value) && seen.add(s.value)).map((s) => ({ label: s.label, value: s.value }));
+    }
     return (
       <Select mode={opts.length ? "multiple" : "tags"} style={{ width: "100%" }} value={cond.value ?? []}
-        options={opts} onChange={onChange} placeholder="Pick values" optionFilterProp="label" />
+        options={opts} placeholder="Pick values" optionFilterProp="label"
+        onChange={(v: string[], o: any) => onChange(v, ((o as any[]) || []).map((x) => String(x?.label ?? x?.value ?? "")))} />
     );
   }
   if (kind === "num") {
@@ -220,7 +230,7 @@ export const FilterPanel = ({
               </Space.Compact>
               <div style={{ display: "flex", gap: 8 }}>
                 <div style={{ flex: 1 }}>
-                  <ValueInput cond={c} f={f} members={members} onChange={(v) => set(i, { value: v })} />
+                  <ValueInput cond={c} f={f} members={members} onChange={(v, labels) => set(i, { value: v, labels })} />
                 </div>
                 <Tooltip title="Remove">
                   <Button icon={<DeleteOutlined />} onClick={() => setDraft((d) => d.filter((_, j) => j !== i))} />
@@ -247,7 +257,9 @@ export const FilterChips = ({
     const f = fields.find((x) => x.api_name === c.field);
     const op = OPS[kindOf(f)].find((o) => o.value === c.op)?.label ?? c.op;
     let v = "";
-    if (Array.isArray(c.value)) {
+    if (Array.isArray(c.value) && c.labels?.length === c.value.length) {
+      v = c.labels.join(", ");
+    } else if (Array.isArray(c.value)) {
       const opts: Option[] = f?.field_type === "user" ? members : Array.isArray(f?.options) ? f!.options : [];
       v = c.value.map((x) => opts.find((o) => o.value === x)?.label ?? x).join(c.op === "between" ? " – " : ", ");
     } else if (c.value != null) v = c.op === "last_n" ? `${c.value} days` : String(c.value);
