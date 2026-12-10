@@ -57,7 +57,10 @@ export function useModuleFields(moduleApi: string) {
     pagination: { pageSize: 500 },
     queryOptions: { enabled: !!module?.id },
   });
-  const fields = ((fieldRes?.data as FieldDef[]) || []).filter((f) => !f.is_unused);
+  const fields = useMemo(
+    () => ((fieldRes?.data as FieldDef[]) || []).filter((f) => !f.is_unused),
+    [fieldRes?.data],
+  );
   return {
     module,
     fields,

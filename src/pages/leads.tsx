@@ -8,8 +8,10 @@ import {
   ShowButton,
   DeleteButton,
   DateField,
+  getDefaultSortOrder,
 } from "@refinedev/antd";
 import { useShow, useCreate, useUpdate } from "@refinedev/core";
+import type { CrudFilter, CrudSort } from "@refinedev/core";
 import {
   Table,
   Space,
@@ -22,6 +24,7 @@ import {
   App,
   Input,
   Select,
+  Segmented,
 } from "antd";
 import {
   ThunderboltOutlined,
@@ -31,8 +34,11 @@ import {
   ShopOutlined,
   UploadOutlined,
   ApiOutlined,
+  AppstoreOutlined,
+  UnorderedListOutlined,
 } from "@ant-design/icons";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import dayjs from "dayjs";
 import { useNavigate } from "react-router";
 import {
   LEAD_STATUS,
@@ -49,26 +55,90 @@ import {
   useFieldForm,
   useMembers,
   useModuleFields,
+  type FieldDef,
 } from "../components/fieldForm";
+import {
+  condsToFilters,
+  fieldPath,
+  FilterButton,
+  FilterChips,
+  FilterPanel,
+  timeFields,
+  ViewBar,
+  type BuiltInView,
+  type ViewState,
+} from "../components/listTools";
+import { KanbanBoard } from "../components/kanban";
+import { useIdentity } from "../identity";
 
 // ---- List ----------------------------------------------------------------
-const COLS_KEY = "crm.leads.columns";
+// Zoho-style: views (system + saved), Filter by any field, sort by any column,
+// extra columns, List or Kanban. The current state is remembered per browser.
+const STATE_KEY = "crm.leads.view";
 const SEARCH_FIELDS = ["first_name", "last_name", "email", "phone", "mobile", "company_name"];
+const DEFAULT_SORT: CrudSort[] = [{ field: "created_at", order: "desc" }];
+const BASE_COLS = new Set(["first_name", "last_name", "company_name", "status", "source", "est_value"]);
+
+type Saved = ViewState & { viewId: string; search: string };
+function loadState(): Saved {
+  const base: Saved = { viewId: "all", conds: [], sorters: DEFAULT_SORT, columns: [], layout: "list", search: "" };
+  try {
+    const s = JSON.parse(localStorage.getItem(STATE_KEY) || "null");
+    if (s) return { ...base, ...s };
+    return { ...base, columns: JSON.parse(localStorage.getItem("crm.leads.columns") || "[]") };
+  } catch {
+    return base;
+  }
+}
 
 export const LeadList = () => {
   const navigate = useNavigate();
-  const { tableProps, setFilters } = useTable({
-    sorters: { initial: [{ field: "created_at", order: "desc" }] },
-  });
-  const { fields } = useModuleFields("leads");
+  const me = useIdentity();
+  const { fields: formFields, isLoading: fieldsLoading } = useModuleFields("leads");
+  const fields = useMemo(() => [...formFields, ...timeFields()], [formFields]);
   const members = useMembers();
-  // Extra columns the user picked (Zoho-style column chooser), kept per browser.
-  const [extra, setExtra] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem(COLS_KEY) || "[]"); } catch { return []; }
+  const [st, setSt] = useState<Saved>(loadState);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const update = (patch: Partial<Saved>) =>
+    setSt((s) => {
+      const next = { ...s, ...patch };
+      localStorage.setItem(STATE_KEY, JSON.stringify(next));
+      return next;
+    });
+
+  const filters: CrudFilter[] = useMemo(() => {
+    const out = condsToFilters(st.conds, fields);
+    const q = st.search.trim();
+    if (q) out.push({ operator: "or", value: SEARCH_FIELDS.map((field) => ({ field, operator: "contains", value: q })) });
+    return out;
+  }, [st.conds, st.search, fields]);
+
+  const { tableProps, setFilters, sorters, setSorters } = useTable({
+    syncWithLocation: false,
+    sorters: { initial: st.sorters },
+    queryOptions: { enabled: !fieldsLoading },
   });
-  const pickExtra = (v: string[]) => { setExtra(v); localStorage.setItem(COLS_KEY, JSON.stringify(v)); };
-  const shown = new Set(["first_name", "last_name", "company_name", "status", "source", "est_value"]);
-  const extraFields = extra.map((a) => fields.find((f) => f.api_name === a)).filter(Boolean) as any[];
+  const filtersKey = JSON.stringify(filters);
+  useEffect(() => { setFilters(filters, "replace"); }, [filtersKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (JSON.stringify(sorters) !== JSON.stringify(st.sorters)) update({ sorters }); }, [sorters]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const builtIns: BuiltInView[] = [
+    { id: "all", name: "All Leads", state: { conds: [] } },
+    { id: "mine", name: "My Leads", state: { conds: me ? [{ field: "owner_id", op: "in", value: [me.userId] }] : [] } },
+    { id: "today", name: "Today's Leads", state: { conds: [{ field: "created_at", op: "today" }] } },
+    { id: "week", name: "Created in last 7 days", state: { conds: [{ field: "created_at", op: "last_n", value: 7 }] } },
+  ];
+  const selectView = (viewId: string, s: Partial<ViewState>) => {
+    const next = { viewId, conds: s.conds ?? [], sorters: s.sorters?.length ? s.sorters : DEFAULT_SORT,
+      ...(s.columns ? { columns: s.columns } : {}), ...(s.layout ? { layout: s.layout } : {}) };
+    update(next);
+    setSorters(next.sorters);
+  };
+
+  const statusField = formFields.find((f) => f.api_name === "status");
+  const statusOpts = Array.isArray(statusField?.options) ? statusField!.options : LEAD_STATUS;
+  const extraFields = st.columns.map((a) => fields.find((f) => f.api_name === a)).filter(Boolean) as FieldDef[];
+  const sortProps = (field: string) => ({ dataIndex: field, sorter: true, sortOrder: getDefaultSortOrder(field, sorters) });
 
   return (
     <List
@@ -81,67 +151,113 @@ export const LeadList = () => {
         </>
       )}
     >
-      <Space wrap style={{ marginBottom: 12 }}>
-        <Input.Search
-          allowClear
-          placeholder="Search name, email, phone, company"
-          style={{ width: 320 }}
-          onSearch={(q) =>
-            setFilters(
-              q.trim()
-                ? [{ operator: "or", value: SEARCH_FIELDS.map((field) => ({ field, operator: "contains", value: q.trim() })) }]
-                : [],
-              "replace",
-            )
-          }
-        />
-        <Select
-          mode="multiple"
-          allowClear
-          maxTagCount={2}
-          placeholder="More columns"
-          style={{ minWidth: 260 }}
-          value={extra}
-          onChange={pickExtra}
-          optionFilterProp="label"
-          options={fields.filter((f) => !shown.has(f.api_name)).map((f) => ({ label: f.label, value: f.api_name }))}
-        />
+      <Space direction="vertical" style={{ width: "100%", marginBottom: 12 }} size={10}>
+        <Space wrap style={{ justifyContent: "space-between", width: "100%" }}>
+          <ViewBar moduleApi="leads" builtIns={builtIns} viewId={st.viewId} userId={me?.userId}
+            current={{ conds: st.conds, sorters, columns: st.columns, layout: st.layout }} onSelect={selectView} />
+          <Segmented
+            value={st.layout}
+            onChange={(v) => update({ layout: v as "list" | "kanban" })}
+            options={[
+              { label: "List", value: "list", icon: <UnorderedListOutlined /> },
+              { label: "Kanban", value: "kanban", icon: <AppstoreOutlined /> },
+            ]}
+          />
+        </Space>
+        <Space wrap>
+          <Input.Search
+            allowClear
+            placeholder="Search name, email, phone, company"
+            style={{ width: 300 }}
+            defaultValue={st.search}
+            onSearch={(q) => update({ search: q })}
+          />
+          <FilterButton count={st.conds.length} onClick={() => setFilterOpen(true)} />
+          {st.layout === "list" ? (
+            <Select
+              mode="multiple"
+              allowClear
+              maxTagCount={2}
+              placeholder="More columns"
+              style={{ minWidth: 240 }}
+              value={st.columns}
+              onChange={(columns) => update({ columns })}
+              optionFilterProp="label"
+              options={fields.filter((f) => !BASE_COLS.has(f.api_name)).map((f) => ({ label: f.label, value: f.api_name }))}
+            />
+          ) : null}
+        </Space>
+        <FilterChips conds={st.conds} fields={fields} members={members} onChange={(conds) => update({ conds })} />
       </Space>
-      <Table {...(tableProps as any)} rowKey="id" scroll={{ x: "max-content" }}>
+      <FilterPanel title="Filter leads by" open={filterOpen} onClose={() => setFilterOpen(false)}
+        fields={fields} members={members} conds={st.conds} onApply={(conds) => update({ conds })} />
+
+      {st.layout === "kanban" ? (
+        <KanbanBoard
+          resource="crm_leads"
+          field="status"
+          groups={statusOpts}
+          filters={filters}
+          sorters={sorters}
+          onOpen={(r) => navigate(`/leads/show/${r.id}`)}
+          renderCard={(r) => (
+            <>
+              <div style={{ fontWeight: 600, color: "#101322" }}>{contactName(r)}</div>
+              {r.company_name ? <div style={{ color: "#868e96", fontSize: 12 }}>{r.company_name}</div> : null}
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 12 }}>
+                <span style={{ color: "#868e96" }}>{r.source || "—"}</span>
+                <span style={{ color: "#868e96" }}>{dayjs(r.created_at).format("DD MMM YY")}</span>
+              </div>
+            </>
+          )}
+        />
+      ) : (
+      <Table
+        {...(tableProps as any)}
+        rowKey="id"
+        scroll={{ x: "max-content" }}
+        pagination={{
+          ...(tableProps.pagination as any),
+          showSizeChanger: true,
+          pageSizeOptions: [10, 20, 50, 100],
+          showTotal: (t: number) => `Total: ${t.toLocaleString("en-IN")} leads`,
+        }}
+      >
         <Table.Column
           title="Lead"
+          {...sortProps("last_name")}
           render={(_, r: any) => (
             <NameCell name={contactName(r)} subtitle={r.company_name || r.title} />
           )}
         />
         <Table.Column
-          dataIndex="company_name"
           title="Company"
           responsive={["md"]}
+          {...sortProps("company_name")}
           render={(v) => v || "—"}
         />
         <Table.Column
-          dataIndex="status"
           title="Status"
-          render={(v: string) => <StatusPill value={v} options={LEAD_STATUS} />}
+          {...sortProps("status")}
+          render={(v: string) => <StatusPill value={v} options={statusOpts} />}
         />
         <Table.Column
-          dataIndex="source"
           title="Source"
           responsive={["lg"]}
+          {...sortProps("source")}
           render={(v: string) => labelFor(LEAD_SOURCES, v)}
         />
         <Table.Column
-          dataIndex="est_value"
           title="Est. value"
           align="right"
-          sorter
+          {...sortProps("est_value")}
           render={(v, r: any) => <Money value={v} currency={r.currency} />}
         />
         {extraFields.map((f) => (
           <Table.Column
             key={f.api_name}
             title={f.label}
+            {...sortProps(fieldPath(f))}
             render={(_, r: any) => <FieldValue f={f} record={r} members={members} />}
           />
         ))}
@@ -158,6 +274,7 @@ export const LeadList = () => {
           )}
         />
       </Table>
+      )}
     </List>
   );
 };
