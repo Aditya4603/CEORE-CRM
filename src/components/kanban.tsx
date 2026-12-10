@@ -2,7 +2,7 @@
 // Lead Status). Each column loads its own page from the server with the same
 // filters/sort as the list, shows the true total, and drag-and-drop updates
 // the field. Built for big lists (tens of thousands of leads).
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { CrudFilter, CrudSort } from "@refinedev/core";
 import { useInvalidate, useList, useUpdate } from "@refinedev/core";
 import { Button, Card, Empty, Spin, Typography } from "antd";
@@ -75,13 +75,20 @@ export const KanbanBoard = ({
   resource: string; field: string; groups: Group[]; filters: CrudFilter[]; sorters: CrudSort[];
   renderCard: (r: any) => React.ReactNode; onOpen: (r: any) => void;
 }) => {
-  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragId, setDragIdState] = useState<string | null>(null);
+  // The ref is read on drop, so a fast drop never sees a stale (null) id.
+  const dragRef = useRef<string | null>(null);
+  const setDragId = (id: string | null) => {
+    dragRef.current = id;
+    setDragIdState(id);
+  };
   const { mutate: update } = useUpdate();
   const invalidate = useInvalidate();
   const moveTo = (value: string) => {
-    if (!dragId) return;
-    const id = dragId;
-    setDragId(null);
+    const id = dragRef.current;
+    dragRef.current = null;
+    if (!id) return;
+    setDragIdState(null);
     update(
       { resource, id, values: { [field]: value }, successNotification: () => ({ type: "success", message: "Moved" }) },
       { onSuccess: () => invalidate({ resource, invalidates: ["list"] }) },

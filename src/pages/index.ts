@@ -19,6 +19,7 @@ export { LeadImport } from "./leadImport";
 export { LeadWebhook } from "./leadWebhook";
 export { Tasks } from "./tasks";
 export { SettingsHome, LayoutEditor } from "./settings";
+export { PipelinesSettings } from "./settingsPipelines";
 export {
   ActivityList,
   ActivityCreate,

@@ -59,6 +59,7 @@ import {
   ActivityShow,
   SettingsHome,
   LayoutEditor,
+  PipelinesSettings,
 } from "./pages";
 
 // CRM brand mark — two people + a growth arrow (relationships + growth),
@@ -200,6 +201,7 @@ function App() {
                 <Route path="/settings">
                   <Route index element={<SettingsHome />} />
                   <Route path="modules/:api" element={<LayoutEditor />} />
+                  <Route path="pipelines" element={<PipelinesSettings />} />
                 </Route>
 
                 <Route path="*" element={<ErrorComponent />} />

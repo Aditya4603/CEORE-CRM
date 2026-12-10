@@ -22,9 +22,10 @@ import {
   DEAL_STAGES,
   formatMoney,
   labelFor,
-  stageColor,
 } from "./options";
-import { EntityAvatar, Money, StatusPill } from "../components/ui";
+import { EntityAvatar, Money } from "../components/ui";
+import { StagePill, kindColor } from "../components/stagePill";
+import { usePipelines } from "../components/fieldForm";
 import { ErrorState } from "../components/feedback";
 
 const { Title, Text } = Typography;
@@ -137,6 +138,7 @@ export const Dashboard = () => {
     resource: "crm_activities",
     pagination: { pageSize: 500 },
   });
+  const { pipelines, stages } = usePipelines();
   const { result: orgsResult } = useList({
     resource: "crm_organizations",
     pagination: { pageSize: 1 },
@@ -175,16 +177,26 @@ export const Dashboard = () => {
     .sort((a, b) => dayjs(a.due_date).valueOf() - dayjs(b.due_date).valueOf())
     .slice(0, 6);
 
-  // Pipeline by stage (open deals only)
-  const openStages = DEAL_STAGES.filter((s) => s.value !== "won" && s.value !== "lost");
-  const byStage = openStages.map((s) => {
-    const items = openDeals.filter((d) => d.stage === s.value);
-    return {
-      ...s,
-      count: items.length,
-      value: items.reduce((sum, d) => sum + Number(d.value || 0), 0),
-    };
-  });
+  // Pipeline by stage (open deals only), using each company's own pipelines.
+  const pipelineName = (id: string) => pipelines.find((p) => p.id === id)?.name ?? "";
+  const byStage = stages
+    .filter((s) => s.kind === "open")
+    .sort(
+      (a, b) =>
+        pipelines.findIndex((p) => p.id === a.pipeline_id) - pipelines.findIndex((p) => p.id === b.pipeline_id) ||
+        a.position - b.position,
+    )
+    .map((s) => {
+      const items = openDeals.filter((d) => d.pipeline_id === s.pipeline_id && d.stage === s.value);
+      return {
+        key: s.id,
+        stage: s.value,
+        label: pipelines.length > 1 ? `${pipelineName(s.pipeline_id)} · ${s.label}` : s.label,
+        count: items.length,
+        value: items.reduce((sum, d) => sum + Number(d.value || 0), 0),
+      };
+    })
+    .filter((s) => pipelines.length === 1 || s.count > 0);
   const maxStageValue = Math.max(1, ...byStage.map((s) => s.value));
 
   const recentDeals = [...deals]
@@ -251,7 +263,7 @@ export const Dashboard = () => {
             ) : (
               <Space direction="vertical" style={{ width: "100%" }} size={16}>
                 {byStage.map((s) => (
-                  <div key={s.value}>
+                  <div key={s.key}>
                     <div
                       style={{
                         display: "flex",
@@ -260,7 +272,7 @@ export const Dashboard = () => {
                       }}
                     >
                       <Text strong>
-                        <Tag color={stageColor(s.value)} style={{ borderRadius: 999 }}>
+                        <Tag color={kindColor("open", s.stage)} style={{ borderRadius: 999 }}>
                           {s.label}
                         </Tag>
                         <Text type="secondary">{s.count} deals</Text>
@@ -326,7 +338,7 @@ export const Dashboard = () => {
                     style={{ cursor: "pointer" }}
                     onClick={() => navigate(`/deals/show/${d.id}`)}
                     actions={[
-                      <StatusPill key="s" value={d.stage} options={DEAL_STAGES} />,
+                      <StagePill key="s" pipelineId={d.pipeline_id} value={d.stage} />,
                       <Money key="v" value={d.value} currency={d.currency} />,
                     ]}
                   >

@@ -20,13 +20,9 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { ModuleList } from "../components/moduleList";
-import {
-  DEAL_STAGES,
-  DEAL_STATUS,
-  formatMoney,
-  labelFor,
-} from "./options";
+import { DEAL_STATUS, formatMoney } from "./options";
 import { DealBoard } from "./deals-board";
+import { StagePill, useStageLabel } from "../components/stagePill";
 import { NameCell, StatusPill, Money } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
 import { RelatedActivities } from "../components/related";
@@ -54,14 +50,14 @@ export const DealList = () => (
       ]}
       baseColumns={() => [
         { title: "Deal", sortField: "name", render: (r) => <NameCell name={r.name} square /> },
-        { title: "Stage", sortField: "stage", render: (r) => <StatusPill value={r.stage} options={DEAL_STAGES} /> },
+        { title: "Stage", sortField: "stage", render: (r) => <StagePill pipelineId={r.pipeline_id} value={r.stage} /> },
         { title: "Value", sortField: "value", align: "right", render: (r) => <Money value={r.value} currency={r.currency} /> },
         { title: "Prob.", sortField: "probability", align: "right", render: (r) => (r.probability != null ? `${r.probability}%` : "—") },
         { title: "Expected close", sortField: "expected_close_date",
           render: (r) => (r.expected_close_date ? <DateField value={r.expected_close_date} format="DD MMM YYYY" /> : "—") },
         { title: "Status", sortField: "status", render: (r) => <StatusPill value={r.status} options={DEAL_STATUS} /> },
       ]}
-      board={(filters) => <DealBoard filters={filters} />}
+      board={(filters, sorters) => <DealBoard filters={filters} sorters={sorters} />}
     />
   </List>
 );
@@ -98,6 +94,7 @@ export const DealShow = () => {
     id: record?.organization_id,
     queryOptions: { enabled: !!record?.organization_id },
   });
+  const stageLabel = useStageLabel();
   const id = record?.id as string | undefined;
   const companyName = (orgRecord as any)?.name;
   return (
@@ -105,12 +102,12 @@ export const DealShow = () => {
       <RecordHeader
         name={record?.name}
         square
-        subtitle={[companyName, labelFor(DEAL_STAGES, record?.stage)]
+        subtitle={[companyName, stageLabel(record?.pipeline_id, record?.stage)]
           .filter(Boolean)
           .join(" · ")}
         actions={
           <Space>
-            <StatusPill value={record?.stage} options={DEAL_STAGES} />
+            <StagePill pipelineId={record?.pipeline_id} value={record?.stage} />
             <StatusPill value={record?.status} options={DEAL_STATUS} />
           </Space>
         }

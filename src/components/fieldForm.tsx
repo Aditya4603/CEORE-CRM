@@ -241,14 +241,20 @@ const StageSelect = ({ value, onChange }: { value?: string; onChange?: (v: any) 
   const form = Form.useFormInstance();
   const pipelineId = Form.useWatch("pipeline_id", form);
   const { stages } = usePipelines();
-  const options = stages
-    .filter((s) => s.pipeline_id === pipelineId)
-    .map((s) => ({ label: s.label, value: s.value }));
+  const mine = stages.filter((s) => s.pipeline_id === pipelineId);
+  const options = mine.map((s) => ({ label: s.label, value: s.value }));
+  // Picking a stage also fills Probability from that stage (it can still be edited).
+  const pick = (v: string) => {
+    onChange?.(v);
+    const s = mine.find((x) => x.value === v);
+    if (s && form.getFieldInstance?.("probability") !== undefined) form.setFieldValue("probability", s.probability);
+  };
   useEffect(() => {
-    if (options.length && !options.some((o) => o.value === value)) onChange?.(options[0].value);
+    if (mine.length && !mine.some((s) => s.value === value))
+      pick((mine.find((s) => s.kind === "open") ?? mine[0]).value);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pipelineId, stages.length]);
-  return <Select value={value} onChange={onChange} options={options} />;
+  return <Select value={value} onChange={pick} options={options} />;
 };
 
 // ---- One field ------------------------------------------------------------
@@ -261,17 +267,28 @@ const FieldItem = ({
   f,
   members,
   hasOrgField,
+  hasStageField,
   isCreate,
 }: {
   f: FieldDef;
   members: Option[];
   hasOrgField: boolean;
+  hasStageField: boolean;
   isCreate: boolean;
 }) => {
   const rules: any[] = f.required ? [{ required: true, message: `${f.label} is required` }] : [];
   if (f.field_type === "email") rules.push({ type: "email", message: "Enter a valid email" });
   const item: any = { label: f.label, name: fieldName(f), rules };
   let input: React.ReactNode;
+
+  // A deal's status always follows its stage (the database enforces it).
+  if (f.api_name === "status" && hasStageField) {
+    return (
+      <Form.Item {...item} rules={[]} extra="Set automatically from the stage">
+        <Select options={listOptions(f)} disabled />
+      </Form.Item>
+    );
+  }
 
   switch (f.field_type) {
     case "textarea":
@@ -363,6 +380,7 @@ export const FieldFormBody = ({
   const members = useMembers();
   const me = useIdentity();
   const hasOrgField = fields.some((f) => f.api_name === "organization_id");
+  const hasStageField = fields.some((f) => f.field_type === "stage");
 
   // New records: owner = me, required picklists start on their first option.
   useEffect(() => {
@@ -389,13 +407,13 @@ export const FieldFormBody = ({
           <Row gutter={24}>
             <Col xs={24} md={s.col2.length ? 12 : 24}>
               {s.col1.map((f) => (
-                <FieldItem key={f.id} f={f} members={members} hasOrgField={hasOrgField} isCreate={isCreate} />
+                <FieldItem key={f.id} f={f} members={members} hasOrgField={hasOrgField} hasStageField={hasStageField} isCreate={isCreate} />
               ))}
             </Col>
             {s.col2.length ? (
               <Col xs={24} md={12}>
                 {s.col2.map((f) => (
-                  <FieldItem key={f.id} f={f} members={members} hasOrgField={hasOrgField} isCreate={isCreate} />
+                  <FieldItem key={f.id} f={f} members={members} hasOrgField={hasOrgField} hasStageField={hasStageField} isCreate={isCreate} />
                 ))}
               </Col>
             ) : null}

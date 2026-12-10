@@ -63,7 +63,7 @@ function useIsAdmin() {
   return isAdmin;
 }
 
-const AdminOnly = ({ children }: { children: React.ReactNode }) => {
+export const AdminOnly = ({ children }: { children: React.ReactNode }) => {
   const isAdmin = useIsAdmin();
   if (isAdmin === null) return <Spin style={{ display: "block", margin: "80px auto" }} />;
   if (!isAdmin)
@@ -124,6 +124,14 @@ export const SettingsHome = () => {
             ))}
           </div>
         )}
+        <Title level={4} style={{ marginTop: 28 }}><ApartmentOutlined /> Pipelines</Title>
+        <Text type="secondary">Create sales pipelines and set their stages, like Zoho.</Text>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
+          <Card hoverable size="small" onClick={() => navigate("/settings/pipelines")}>
+            <Text strong>Pipelines and stages</Text>
+            <div><Text type="secondary" style={{ fontSize: 12 }}>Manage →</Text></div>
+          </Card>
+        </div>
       </Card>
     </AdminOnly>
   );

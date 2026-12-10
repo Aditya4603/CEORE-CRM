@@ -178,8 +178,8 @@ const ConvertButton = ({ lead }: { lead: any }) => {
           primary_contact_id: contactId,
           value: lead.est_value ?? 0,
           currency: lead.currency || "INR",
-          stage: "qualified",
-          status: "open",
+          // Stage left out on purpose: the database puts the deal in the first
+          // open stage of the company's default pipeline (stages are editable).
           source: lead.source,
         },
         ...quiet,

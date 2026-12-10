@@ -3,8 +3,8 @@ import { useNavigate } from "react-router";
 import { List as AntList, Empty, Tag, Button } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
+import { StagePill } from "./stagePill";
 import {
-  DEAL_STAGES,
   ACTIVITY_TYPES,
   CONTACT_STATUS,
   contactName,
@@ -66,7 +66,7 @@ export function RelatedDeals({ organizationId }: { organizationId?: string }) {
           style={{ cursor: "pointer" }}
           onClick={() => navigate(`/deals/show/${d.id}`)}
           actions={[
-            <StatusPill key="s" value={d.stage} options={DEAL_STAGES} />,
+            <StagePill key="s" pipelineId={d.pipeline_id} value={d.stage} />,
             <Money key="v" value={d.value} currency={d.currency} />,
           ]}
         >
