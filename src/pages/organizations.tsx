@@ -3,13 +3,12 @@ import {
   Create,
   Edit,
   Show,
-  useForm,
   EmailField,
-  UrlField,
   DateField,
 } from "@refinedev/antd";
 import { useShow } from "@refinedev/core";
-import { Form, Input, Row, Col, Typography, Descriptions, Tabs, Card } from "antd";
+import { Form, Descriptions, Tabs, Card } from "antd";
+import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
 import {
   GlobalOutlined,
   MailOutlined,
@@ -25,8 +24,6 @@ import {
 } from "../components/related";
 import { CompanyFinance } from "../components/CompanyFinance";
 import { ModuleList } from "../components/moduleList";
-
-const { Title } = Typography;
 
 export const OrganizationList = () => (
   <List title="Companies">
@@ -49,101 +46,24 @@ export const OrganizationList = () => (
   </List>
 );
 
-const OrganizationForm = () => (
-  <>
-    <Row gutter={16}>
-      <Col xs={24} md={12}>
-        <Form.Item
-          label="Company name"
-          name="name"
-          rules={[{ required: true, message: "Company name is required" }]}
-        >
-          <Input placeholder="e.g. Align Industry" />
-        </Form.Item>
-      </Col>
-      <Col xs={24} md={12}>
-        <Form.Item label="Website" name="website">
-          <Input placeholder="https://" />
-        </Form.Item>
-      </Col>
-      <Col xs={24} md={12}>
-        <Form.Item label="Industry" name="industry">
-          <Input placeholder="e.g. Manufacturing" />
-        </Form.Item>
-      </Col>
-      <Col xs={24} md={12}>
-        <Form.Item label="Company size" name="size_band">
-          <Input placeholder="e.g. 11-50" />
-        </Form.Item>
-      </Col>
-      <Col xs={24} md={12}>
-        <Form.Item label="Email" name="email">
-          <Input type="email" placeholder="name@company.com" />
-        </Form.Item>
-      </Col>
-      <Col xs={24} md={12}>
-        <Form.Item label="Phone" name="phone">
-          <Input />
-        </Form.Item>
-      </Col>
-    </Row>
-
-    <Title level={5} style={{ marginTop: 8 }}>
-      Address
-    </Title>
-    <Row gutter={16}>
-      <Col xs={24}>
-        <Form.Item label="Street address" name="address">
-          <Input />
-        </Form.Item>
-      </Col>
-      <Col xs={24} md={8}>
-        <Form.Item label="City" name="city">
-          <Input />
-        </Form.Item>
-      </Col>
-      <Col xs={24} md={8}>
-        <Form.Item label="State" name="state">
-          <Input />
-        </Form.Item>
-      </Col>
-      <Col xs={24} md={8}>
-        <Form.Item label="Country" name="country">
-          <Input />
-        </Form.Item>
-      </Col>
-    </Row>
-
-    <Title level={5} style={{ marginTop: 8 }}>
-      Tally link (optional)
-    </Title>
-    <Form.Item
-      label="Tally party / ledger name"
-      name="tally_party_name"
-      help="Used to match this company to its Tally customer in the C-ORE boardroom."
-    >
-      <Input placeholder="Exact Tally ledger name" />
-    </Form.Item>
-  </>
-);
-
+// Create / Edit: fields come from Settings → Modules and Fields (crm_fields).
 export const OrganizationCreate = () => {
-  const { formProps, saveButtonProps } = useForm();
+  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("organizations");
   return (
     <Create title="New company" saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <OrganizationForm />
+        <FieldFormBody module={module} fields={fields} isLoading={isLoading} isCreate />
       </Form>
     </Create>
   );
 };
 
 export const OrganizationEdit = () => {
-  const { formProps, saveButtonProps } = useForm();
+  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("organizations");
   return (
     <Edit saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <OrganizationForm />
+        <FieldFormBody module={module} fields={fields} isLoading={isLoading} />
       </Form>
     </Edit>
   );
@@ -213,22 +133,14 @@ export const OrganizationShow = () => {
               key: "details",
               label: "Details",
               children: (
+                <>
+                <FieldDetails moduleApi="organizations" record={record} />
                 <Descriptions column={1} size="small">
-                  <Descriptions.Item label="Website">
-                    {record?.website ? <UrlField value={record.website} /> : "—"}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="Address">
-                    {[record?.address, record?.city, record?.state, record?.country]
-                      .filter(Boolean)
-                      .join(", ") || "—"}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="Tally party name">
-                    {record?.tally_party_name || "—"}
-                  </Descriptions.Item>
                   <Descriptions.Item label="Created">
                     {record?.created_at ? <DateField value={record.created_at} /> : "—"}
                   </Descriptions.Item>
                 </Descriptions>
+                </>
               ),
             },
           ]}

@@ -18,6 +18,7 @@ export { LeadList, LeadCreate, LeadEdit, LeadShow } from "./leads";
 export { LeadImport } from "./leadImport";
 export { LeadWebhook } from "./leadWebhook";
 export { Tasks } from "./tasks";
+export { SettingsHome, LayoutEditor } from "./settings";
 export {
   ActivityList,
   ActivityCreate,

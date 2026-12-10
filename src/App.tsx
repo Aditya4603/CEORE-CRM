@@ -15,6 +15,7 @@ import {
   CarryOutOutlined,
   FunnelPlotOutlined,
   CheckSquareOutlined,
+  SettingOutlined,
 } from "@ant-design/icons";
 import { ConfigProvider, App as AntdApp } from "antd";
 import { BrowserRouter, Routes, Route, Outlet } from "react-router";
@@ -56,6 +57,8 @@ import {
   ActivityCreate,
   ActivityEdit,
   ActivityShow,
+  SettingsHome,
+  LayoutEditor,
 } from "./pages";
 
 // CRM brand mark — two people + a growth arrow (relationships + growth),
@@ -130,6 +133,11 @@ function App() {
                 meta: { label: "Tasks", icon: <CheckSquareOutlined /> },
               },
               resource("crm_activities", "activities", "Activities", <CarryOutOutlined />),
+              {
+                name: "settings",
+                list: "/settings",
+                meta: { label: "Settings", icon: <SettingOutlined /> },
+              },
             ]}
             options={{ syncWithLocation: true, warnWhenUnsavedChanges: true }}
           >
@@ -187,6 +195,11 @@ function App() {
                   <Route path="create" element={<ActivityCreate />} />
                   <Route path="edit/:id" element={<ActivityEdit />} />
                   <Route path="show/:id" element={<ActivityShow />} />
+                </Route>
+
+                <Route path="/settings">
+                  <Route index element={<SettingsHome />} />
+                  <Route path="modules/:api" element={<LayoutEditor />} />
                 </Route>
 
                 <Route path="*" element={<ErrorComponent />} />

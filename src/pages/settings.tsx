@@ -1,0 +1,477 @@
+// Settings → Modules & Fields, with a Zoho-style Layout Editor:
+// drag a field type from the palette into any section/column, drag fields to
+// reorder, ⋯ menu per field (edit, required, unused, delete), new sections,
+// "Unused Items" to bring hidden fields back. Saved in one transaction by the
+// crm_save_layout RPC (admins only; the database blocks unsafe changes).
+import { useEffect, useState } from "react";
+import { useList } from "@refinedev/core";
+import { useNavigate, useParams } from "react-router";
+import {
+  App,
+  Button,
+  Card,
+  Checkbox,
+  Dropdown,
+  Empty,
+  Form,
+  Input,
+  Modal,
+  Result,
+  Select,
+  Spin,
+  Tag,
+  Tooltip,
+  Typography,
+} from "antd";
+import {
+  AlignLeftOutlined,
+  ApartmentOutlined,
+  ArrowLeftOutlined,
+  BarsOutlined,
+  CalendarOutlined,
+  CheckSquareOutlined,
+  DollarOutlined,
+  EllipsisOutlined,
+  FieldNumberOutlined,
+  FieldTimeOutlined,
+  FontSizeOutlined,
+  HolderOutlined,
+  LinkOutlined,
+  LockOutlined,
+  MailOutlined,
+  NodeIndexOutlined,
+  NumberOutlined,
+  PercentageOutlined,
+  PhoneOutlined,
+  PlusOutlined,
+  SearchOutlined,
+  SettingOutlined,
+  UnorderedListOutlined,
+  UserOutlined,
+} from "@ant-design/icons";
+import { supabaseClient } from "../supabaseClient";
+import type { FieldDef } from "../components/fieldForm";
+
+const { Text, Title } = Typography;
+
+// ---- Admin check ------------------------------------------------------------
+function useIsAdmin() {
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  useEffect(() => {
+    supabaseClient.rpc("crm_is_admin").then(({ data }) => setIsAdmin(!!data));
+  }, []);
+  return isAdmin;
+}
+
+const AdminOnly = ({ children }: { children: React.ReactNode }) => {
+  const isAdmin = useIsAdmin();
+  if (isAdmin === null) return <Spin style={{ display: "block", margin: "80px auto" }} />;
+  if (!isAdmin)
+    return <Result status="403" title="Admins only" subTitle="Ask your company admin to change modules and fields." />;
+  return <>{children}</>;
+};
+
+// ---- Field types ------------------------------------------------------------
+const TYPES: { type: string; label: string; icon: React.ReactNode }[] = [
+  { type: "text", label: "Single Line", icon: <FontSizeOutlined /> },
+  { type: "textarea", label: "Multi-Line", icon: <AlignLeftOutlined /> },
+  { type: "email", label: "Email", icon: <MailOutlined /> },
+  { type: "phone", label: "Phone", icon: <PhoneOutlined /> },
+  { type: "picklist", label: "Pick List", icon: <UnorderedListOutlined /> },
+  { type: "multiselect", label: "Multi-Select", icon: <BarsOutlined /> },
+  { type: "date", label: "Date", icon: <CalendarOutlined /> },
+  { type: "datetime", label: "Date/Time", icon: <FieldTimeOutlined /> },
+  { type: "number", label: "Number", icon: <NumberOutlined /> },
+  { type: "currency", label: "Currency", icon: <DollarOutlined /> },
+  { type: "decimal", label: "Decimal", icon: <FieldNumberOutlined /> },
+  { type: "percent", label: "Percent", icon: <PercentageOutlined /> },
+  { type: "checkbox", label: "Checkbox", icon: <CheckSquareOutlined /> },
+  { type: "url", label: "URL", icon: <LinkOutlined /> },
+  { type: "lookup", label: "Lookup", icon: <SearchOutlined /> },
+  { type: "user", label: "User", icon: <UserOutlined /> },
+];
+const EXTRA_ICONS: Record<string, React.ReactNode> = { pipeline: <ApartmentOutlined />, stage: <NodeIndexOutlined /> };
+const typeIcon = (t: string) => TYPES.find((x) => x.type === t)?.icon ?? EXTRA_ICONS[t] ?? <FontSizeOutlined />;
+const typeLabel = (t: string) => TYPES.find((x) => x.type === t)?.label ?? t;
+const HAS_OPTIONS = new Set(["picklist", "multiselect"]);
+const LOOKUP_TARGETS = [
+  { label: "Companies", value: "organizations" },
+  { label: "Contacts", value: "contacts" },
+  { label: "Deals", value: "deals" },
+];
+
+// ---- Settings home: list of modules -----------------------------------------
+const MODULE_ORDER = ["leads", "contacts", "organizations", "deals"];
+
+export const SettingsHome = () => {
+  const navigate = useNavigate();
+  const { result, query } = useList({ resource: "crm_modules", pagination: { pageSize: 50 } });
+  const mods = ((result?.data as any[]) || [])
+    .filter((m) => MODULE_ORDER.includes(m.api_name))
+    .sort((a, b) => MODULE_ORDER.indexOf(a.api_name) - MODULE_ORDER.indexOf(b.api_name));
+  return (
+    <AdminOnly>
+      <Card>
+        <Title level={4} style={{ marginTop: 0 }}><SettingOutlined /> Modules and Fields</Title>
+        <Text type="secondary">Choose a module to change its form: add your own fields, sections and required fields.</Text>
+        {query.isLoading ? <Spin style={{ display: "block", margin: 40 }} /> : (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
+            {mods.map((m) => (
+              <Card key={m.id} hoverable size="small" onClick={() => navigate(`/settings/modules/${m.api_name}`)}>
+                <Text strong>{m.label}</Text>
+                <div><Text type="secondary" style={{ fontSize: 12 }}>Edit layout →</Text></div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </Card>
+    </AdminOnly>
+  );
+};
+
+// ---- Layout editor -------------------------------------------------------------
+type Draft = FieldDef & { key: string; is_locked?: boolean };
+type Drag = { kind: "type"; type: string } | { kind: "field"; key: string } | null;
+let seq = 0;
+
+export const LayoutEditor = () => (
+  <AdminOnly>
+    <LayoutEditorInner />
+  </AdminOnly>
+);
+
+const LayoutEditorInner = () => {
+  const { api = "leads" } = useParams();
+  const navigate = useNavigate();
+  const { message, modal } = App.useApp();
+  const { result: modRes, query: modQuery } = useList({
+    resource: "crm_modules",
+    filters: [{ field: "api_name", operator: "eq", value: api }],
+    pagination: { pageSize: 1 },
+  });
+  const module = (modRes?.data as any[])?.[0];
+  const { result: fieldRes, query: fieldQuery } = useList<Draft>({
+    resource: "crm_fields",
+    filters: [{ field: "module_id", operator: "eq", value: module?.id }],
+    sorters: [{ field: "position", order: "asc" }],
+    pagination: { pageSize: 500 },
+    queryOptions: { enabled: !!module?.id },
+  });
+
+  const [sections, setSections] = useState<string[]>([]);
+  const [fields, setFields] = useState<Draft[]>([]);
+  const [deleted, setDeleted] = useState<string[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [drag, setDrag] = useState<Drag>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ draft: Draft; isNew: boolean } | null>(null);
+
+  // Load (and re-load after save / cancel).
+  const reset = () => {
+    const rows = ((fieldRes?.data as Draft[]) || []).map((f) => ({ ...f, key: f.id }));
+    const secs: string[] = Array.isArray(module?.sections) ? [...module.sections] : [];
+    rows.forEach((f) => !secs.includes(f.section) && secs.push(f.section));
+    rows.sort((a, b) => secs.indexOf(a.section) - secs.indexOf(b.section) || a.col - b.col || a.position - b.position);
+    setSections(secs);
+    setFields(rows);
+    setDeleted([]);
+    setDirty(false);
+  };
+  useEffect(reset, [fieldRes?.data, module?.sections]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const change = (fn: (f: Draft[]) => Draft[]) => { setFields(fn); setDirty(true); };
+  const inLayout = fields.filter((f) => !f.is_unused);
+  const unused = fields.filter((f) => f.is_unused);
+
+  // Put field `key` into section/col, before `beforeKey` (or at the column end).
+  const place = (list: Draft[], f: Draft, section: string, col: number, beforeKey?: string) => {
+    const rest = list.filter((x) => x.key !== f.key);
+    const moved = { ...f, section, col, is_unused: false };
+    let idx = beforeKey ? rest.findIndex((x) => x.key === beforeKey) : -1;
+    if (idx < 0) {
+      const colIdx = rest.map((x, i) => (!x.is_unused && x.section === section && x.col === col ? i : -1)).filter((i) => i >= 0);
+      idx = colIdx.length ? colIdx[colIdx.length - 1] + 1 : rest.length;
+    }
+    rest.splice(idx, 0, moved);
+    return rest;
+  };
+
+  const onDrop = (section: string, col: number, beforeKey?: string) => {
+    setOverKey(null);
+    const d = drag;
+    setDrag(null);
+    if (!d) return;
+    if (d.kind === "field") {
+      const f = fields.find((x) => x.key === d.key);
+      if (f && f.key !== beforeKey) change((list) => place(list, f, section, col, beforeKey));
+      return;
+    }
+    const draft: Draft = {
+      key: `new-${++seq}`, id: "", api_name: "", label: "", field_type: d.type, is_system: false, required: false,
+      options: d.type === "lookup" ? { target: "organizations" } : [], section, col, position: 0, is_unused: false,
+    };
+    setEditing({ draft: { ...draft, ...(beforeKey ? { _before: beforeKey } : {}) } as Draft, isNew: true });
+  };
+
+  const saveProps = (d: Draft, isNew: boolean) => {
+    if (isNew) change((list) => place(list, d, d.section, d.col, (d as any)._before));
+    else change((list) => list.map((x) => (x.key === d.key ? d : x)));
+    setEditing(null);
+  };
+
+  const moveToUnused = (f: Draft) => change((list) => list.map((x) => (x.key === f.key ? { ...x, is_unused: true } : x)));
+  const removeField = (f: Draft) =>
+    modal.confirm({
+      title: `Delete field "${f.label}"?`,
+      content: "Any values saved in this field are no longer shown. This can't be undone after you save.",
+      okText: "Delete", okButtonProps: { danger: true },
+      onOk: () => {
+        change((list) => list.filter((x) => x.key !== f.key));
+        if (f.id) setDeleted((d) => [...d, f.id]);
+      },
+    });
+
+  const addSection = () => {
+    let name = "New Section";
+    for (let i = 2; sections.includes(name); i++) name = `New Section ${i}`;
+    setSections((s) => [...s, name]);
+    setDirty(true);
+  };
+  const renameSection = (old: string, name: string) => {
+    const n = name.trim();
+    if (!n || n === old) return;
+    if (sections.includes(n)) return message.warning("A section with that name already exists");
+    setSections((s) => s.map((x) => (x === old ? n : x)));
+    change((list) => list.map((f) => (f.section === old ? { ...f, section: n } : f)));
+  };
+  const removeSection = (name: string) => {
+    const inside = inLayout.filter((f) => f.section === name);
+    if (inside.some((f) => f.is_locked)) return message.warning("This section has mandatory fields. Move them to another section first.");
+    if (sections.length === 1) return message.warning("A layout needs at least one section");
+    modal.confirm({
+      title: `Remove section "${name}"?`,
+      content: inside.length ? `Its ${inside.length} field(s) move to Unused Items.` : undefined,
+      okText: "Remove",
+      onOk: () => {
+        setSections((s) => s.filter((x) => x !== name));
+        change((list) => list.map((f) => (f.section === name && !f.is_unused ? { ...f, is_unused: true } : f)));
+      },
+    });
+  };
+
+  const save = async () => {
+    // Positions follow the on-screen order within each section/column.
+    const counters = new Map<string, number>();
+    const payload = fields.map((f) => {
+      const k = `${f.section}|${f.col}`;
+      const position = (counters.get(k) ?? 0) + 1;
+      counters.set(k, position);
+      return {
+        id: f.id || null, label: f.label, field_type: f.field_type, required: f.required, options: f.options,
+        section: sections.includes(f.section) ? f.section : sections[0], col: f.col, position, is_unused: f.is_unused,
+      };
+    });
+    setSaving(true);
+    const { data, error } = await supabaseClient.rpc("crm_save_layout", {
+      p_module_id: module.id, p_sections: sections, p_fields: payload, p_deleted: deleted,
+    });
+    setSaving(false);
+    if (error) return message.error(error.message);
+    message.success(`Layout saved${data?.inserted ? ` · ${data.inserted} new field(s)` : ""}`);
+    await Promise.all([modQuery.refetch(), fieldQuery.refetch()]);
+  };
+
+  const cancel = () => {
+    if (!dirty) return navigate("/settings");
+    modal.confirm({ title: "Discard your changes?", okText: "Discard", onOk: reset });
+  };
+
+  if (modQuery.isLoading || (module && fieldQuery.isLoading)) return <Spin style={{ display: "block", margin: "80px auto" }} />;
+  if (!module) return <Result status="404" title="Module not found" />;
+
+  const fieldMenu = (f: Draft) => ({
+    items: [
+      { key: "edit", label: "Edit properties" },
+      ...(!f.is_locked ? [{ key: "req", label: f.required ? "Make optional" : "Mark as required" }] : []),
+      ...(!f.is_locked ? [{ key: "unused", label: "Move to Unused Items" }] : []),
+      ...(!f.is_system ? [{ key: "delete", label: "Delete field", danger: true }] : []),
+    ],
+    onClick: ({ key }: { key: string }) => {
+      if (key === "edit") setEditing({ draft: { ...f }, isNew: false });
+      if (key === "req") change((list) => list.map((x) => (x.key === f.key ? { ...x, required: !x.required } : x)));
+      if (key === "unused") moveToUnused(f);
+      if (key === "delete") removeField(f);
+    },
+  });
+
+  // Render functions (not components) so a re-render mid-drag keeps the same DOM.
+  const fieldRow = (f: Draft) => (
+    <div
+      key={f.key}
+      draggable
+      onDragStart={(e) => { e.stopPropagation(); setDrag({ kind: "field", key: f.key }); }}
+      onDragEnd={() => { setDrag(null); setOverKey(null); }}
+      onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setOverKey(f.key); }}
+      onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDrop(f.section, f.col, f.key); }}
+      style={{
+        display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", marginBottom: 6, background: "#fff",
+        border: "1px solid #e6e9f2", borderLeft: f.required ? "3px solid #e03131" : "1px solid #e6e9f2", borderRadius: 6,
+        borderTop: overKey === f.key && drag ? "2px solid #3758f9" : undefined, cursor: "grab",
+        opacity: drag?.kind === "field" && drag.key === f.key ? 0.4 : 1,
+      }}
+    >
+      <HolderOutlined style={{ color: "#adb5bd" }} />
+      <span style={{ color: "#868e96" }}>{typeIcon(f.field_type)}</span>
+      <span style={{ flex: 1 }}>{f.label}</span>
+      {f.is_locked ? <Tooltip title="Mandatory field"><LockOutlined style={{ color: "#adb5bd" }} /></Tooltip> : null}
+      {!f.id ? <Tag color="blue" style={{ marginInlineEnd: 0 }}>new</Tag> : null}
+      <Dropdown menu={fieldMenu(f)} trigger={["click"]}>
+        <Button type="text" size="small" icon={<EllipsisOutlined />} />
+      </Dropdown>
+    </div>
+  );
+
+  const columnZone = (section: string, col: number) => {
+    const list = inLayout.filter((f) => f.section === section && f.col === col);
+    const zoneKey = `zone|${section}|${col}`;
+    return (
+      <div
+        key={zoneKey}
+        onDragOver={(e) => { e.preventDefault(); setOverKey(zoneKey); }}
+        onDrop={(e) => { e.preventDefault(); onDrop(section, col); }}
+        style={{ flex: 1, minHeight: 60, padding: 4, borderRadius: 8,
+          background: overKey === zoneKey && drag ? "#eef2ff" : "transparent" }}
+      >
+        {list.map(fieldRow)}
+        <div style={{ border: "1px dashed #d0d5e2", borderRadius: 6, padding: 8, textAlign: "center", color: "#adb5bd", fontSize: 12 }}>
+          Drop a field here
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
+      {/* Palette */}
+      <Card size="small" style={{ width: 260, position: "sticky", top: 80, flex: "0 0 260px" }}
+        styles={{ body: { padding: 12 } }}>
+        <Text strong>New Fields</Text>
+        <div style={{ fontSize: 12, color: "#868e96", margin: "2px 0 8px" }}>Drag a field into the form</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+          {TYPES.map((t) => (
+            <div key={t.type} draggable
+              onDragStart={() => setDrag({ kind: "type", type: t.type })}
+              onDragEnd={() => { setDrag(null); setOverKey(null); }}
+              style={{ border: "1px solid #e6e9f2", borderRadius: 6, padding: "6px 8px", fontSize: 12, cursor: "grab",
+                background: "#fafbff", display: "flex", gap: 6, alignItems: "center", whiteSpace: "nowrap", overflow: "hidden" }}>
+              {t.icon} {t.label}
+            </div>
+          ))}
+        </div>
+        <Button block icon={<PlusOutlined />} style={{ marginTop: 10 }} onClick={addSection}>New Section</Button>
+        <div style={{ marginTop: 14 }}>
+          <Text strong>Unused Items</Text> <Tag>{unused.length}</Tag>
+          <div style={{ fontSize: 12, color: "#868e96", margin: "2px 0 6px" }}>Hidden from the form. Drag one back to use it.</div>
+          <div style={{ maxHeight: 260, overflowY: "auto" }}>
+            {unused.map((f) => (
+              <div key={f.key} draggable
+                onDragStart={() => setDrag({ kind: "field", key: f.key })}
+                onDragEnd={() => { setDrag(null); setOverKey(null); }}
+                style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 8px", marginBottom: 4,
+                  border: "1px dashed #d0d5e2", borderRadius: 6, fontSize: 12, cursor: "grab" }}>
+                {typeIcon(f.field_type)} <span style={{ flex: 1 }}>{f.label}</span>
+                {!f.is_system ? (
+                  <Button type="text" size="small" danger onClick={() => removeField(f)}>Delete</Button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      {/* Form canvas */}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <Card size="small" style={{ marginBottom: 12 }} styles={{ body: { display: "flex", alignItems: "center", gap: 12 } }}>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate("/settings")} />
+          <Title level={5} style={{ margin: 0, flex: 1 }}>{module.label} · Standard layout</Title>
+          {dirty ? <Tag color="orange">Unsaved changes</Tag> : null}
+          <Button onClick={cancel}>Cancel</Button>
+          <Button type="primary" loading={saving} disabled={!dirty} onClick={save}>Save</Button>
+        </Card>
+        <Card styles={{ body: { background: "#f6f7fb" } }}>
+          <Title level={5} style={{ marginTop: 0 }}>Create {module.singular_label || module.label}</Title>
+          {sections.map((s) => (
+            <Card key={s} size="small" style={{ marginBottom: 14 }}
+              title={
+                <Typography.Text editable={{ onChange: (v) => renameSection(s, v), tooltip: "Rename section" }} strong>
+                  {s}
+                </Typography.Text>
+              }
+              extra={<Button size="small" type="text" danger onClick={() => removeSection(s)}>Remove</Button>}>
+              <div style={{ display: "flex", gap: 14 }}>
+                {columnZone(s, 1)}
+                {columnZone(s, 2)}
+              </div>
+            </Card>
+          ))}
+          {!sections.length ? <Empty description="No sections" /> : null}
+        </Card>
+      </div>
+
+      {editing ? (
+        <FieldPropsModal
+          draft={editing.draft}
+          isNew={editing.isNew}
+          onCancel={() => setEditing(null)}
+          onSave={(d) => saveProps(d, editing.isNew)}
+        />
+      ) : null}
+    </div>
+  );
+};
+
+// ---- Field properties ---------------------------------------------------------
+const FieldPropsModal = ({
+  draft, isNew, onCancel, onSave,
+}: { draft: Draft; isNew: boolean; onCancel: () => void; onSave: (d: Draft) => void }) => {
+  const [form] = Form.useForm();
+  const opts: { label: string; value: string }[] = Array.isArray(draft.options) ? draft.options : [];
+  const hasOptions = HAS_OPTIONS.has(draft.field_type);
+  const submit = async () => {
+    const v = await form.validateFields();
+    let options = draft.options;
+    if (hasOptions) {
+      // Keep stored values for existing choices; new choices store their label.
+      options = (v.options as string[]).map((label) => opts.find((o) => o.label === label) ?? { label, value: label });
+    }
+    if (draft.field_type === "lookup" && isNew) options = { target: v.target };
+    onSave({ ...draft, label: v.label.trim(), required: draft.is_locked ? true : !!v.required, options });
+  };
+  return (
+    <Modal open title={`${isNew ? "New" : "Edit"} ${typeLabel(draft.field_type)} field`} okText={isNew ? "Add field" : "Done"}
+      onOk={submit} onCancel={onCancel} destroyOnHidden>
+      <Form form={form} layout="vertical" preserve={false}
+        initialValues={{ label: draft.label, required: draft.required, options: opts.map((o) => o.label),
+          target: draft.options?.target ?? "organizations" }}>
+        <Form.Item label="Field label" name="label" rules={[{ required: true, whitespace: true, message: "Enter a label" }]}>
+          <Input autoFocus maxLength={60} placeholder="e.g. Product Name" />
+        </Form.Item>
+        {hasOptions ? (
+          <Form.Item label="Choices" name="options" extra="Type a choice and press Enter."
+            rules={[{ required: true, type: "array", min: 1, message: "Add at least one choice" }]}>
+            <Select mode="tags" open={false} placeholder="e.g. Robot X, Robot Y" tokenSeparators={[","]} />
+          </Form.Item>
+        ) : null}
+        {draft.field_type === "lookup" ? (
+          <Form.Item label="Look up" name="target" extra={isNew ? undefined : "Can't be changed after the field is created."}>
+            <Select options={LOOKUP_TARGETS} disabled={!isNew} />
+          </Form.Item>
+        ) : null}
+        <Form.Item name="required" valuePropName="checked">
+          <Checkbox disabled={draft.is_locked}>Required{draft.is_locked ? " (mandatory field)" : ""}</Checkbox>
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+};
