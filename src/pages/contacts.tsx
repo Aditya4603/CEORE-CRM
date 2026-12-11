@@ -10,6 +10,7 @@ import { useShow, useOne } from "@refinedev/core";
 import { Form, Descriptions, Tabs, Card } from "antd";
 import { MailOutlined, PhoneOutlined, MobileOutlined } from "@ant-design/icons";
 import { CONTACT_STATUS, contactName } from "./options";
+import { RecordHistory } from "../components/history";
 import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
 import { NameCell, StatusPill } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
@@ -107,6 +108,11 @@ export const ContactShow = () => {
                 </Descriptions>
                 </>
               ),
+            },
+            {
+              key: "history",
+              label: "History",
+              children: <RecordHistory table="crm_contacts" id={id} />,
             },
           ]}
         />

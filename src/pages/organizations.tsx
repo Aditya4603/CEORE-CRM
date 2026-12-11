@@ -8,6 +8,7 @@ import {
 } from "@refinedev/antd";
 import { useShow } from "@refinedev/core";
 import { Form, Descriptions, Tabs, Card } from "antd";
+import { RecordHistory } from "../components/history";
 import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
 import {
   GlobalOutlined,
@@ -142,6 +143,11 @@ export const OrganizationShow = () => {
                 </Descriptions>
                 </>
               ),
+            },
+            {
+              key: "history",
+              label: "History",
+              children: <RecordHistory table="crm_organizations" id={id} />,
             },
           ]}
         />

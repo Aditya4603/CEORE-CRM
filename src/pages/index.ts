@@ -26,3 +26,4 @@ export {
   ActivityEdit,
   ActivityShow,
 } from "./activities";
+export { AuditLog } from "./auditLog";

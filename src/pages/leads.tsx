@@ -37,6 +37,7 @@ import {
 import { NameCell, StatusPill, Money } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
 import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
+import { RecordHistory } from "../components/history";
 import { ModuleList, fieldOptions } from "../components/moduleList";
 import { KanbanBoard } from "../components/kanban";
 
@@ -256,6 +257,9 @@ export const LeadShow = () => {
             {record?.created_at ? <DateField value={record.created_at} /> : "—"}
           </Descriptions.Item>
         </Descriptions>
+      </Card>
+      <Card title="History" style={{ marginTop: 16 }}>
+        <RecordHistory table="crm_leads" id={record?.id} />
       </Card>
     </Show>
   );

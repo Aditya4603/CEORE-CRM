@@ -26,6 +26,7 @@ import { StagePill, useStageLabel } from "../components/stagePill";
 import { NameCell, StatusPill, Money } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
 import { RelatedActivities } from "../components/related";
+import { RecordHistory } from "../components/history";
 import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
 
 export const DealList = () => (
@@ -151,6 +152,11 @@ export const DealShow = () => {
                 </Descriptions>
                 </>
               ),
+            },
+            {
+              key: "history",
+              label: "History",
+              children: <RecordHistory table="crm_deals" id={id} />,
             },
           ]}
         />

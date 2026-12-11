@@ -36,6 +36,7 @@ import {
   FieldNumberOutlined,
   FieldTimeOutlined,
   FontSizeOutlined,
+  HistoryOutlined,
   HolderOutlined,
   LinkOutlined,
   LockOutlined,
@@ -131,6 +132,14 @@ export const SettingsHome = () => {
           <Card hoverable size="small" onClick={() => navigate("/settings/pipelines")}>
             <Text strong>Pipelines and stages</Text>
             <div><Text type="secondary" style={{ fontSize: 12 }}>Manage →</Text></div>
+          </Card>
+        </div>
+        <Title level={4} style={{ marginTop: 28 }}><HistoryOutlined /> Security</Title>
+        <Text type="secondary">See who created, changed or deleted what, and restore deleted records.</Text>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
+          <Card hoverable size="small" onClick={() => navigate("/settings/audit-log")}>
+            <Text strong>Audit log</Text>
+            <div><Text type="secondary" style={{ fontSize: 12 }}>View →</Text></div>
           </Card>
         </div>
       </Card>
