@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useList, useOne } from "@refinedev/core";
 import { useForm, useSelect } from "@refinedev/antd";
 import {
+  App,
   Card,
   Checkbox,
   Col,
@@ -19,6 +20,7 @@ import {
   Row,
   Select,
   Spin,
+  Typography,
 } from "antd";
 import dayjs from "dayjs";
 import { supabaseClient } from "../supabaseClient";
@@ -509,21 +511,66 @@ export const FieldFormBody = ({
 // Refine useForm + this module's fields. Saving merges custom_fields so values
 // the form doesn't show (e.g. extra columns from an import) are never lost.
 // The form follows the record's layout; new records can pick one.
+const DUPLICATE_TABLES: Record<string, string> = {
+  leads: "crm_leads", contacts: "crm_contacts", organizations: "crm_organizations",
+};
+
+// Records already in the CRM with the same email, phone/mobile or company name.
+async function findDuplicates(table: string, v: any) {
+  const ask = (phone?: string) =>
+    supabaseClient.rpc("crm_find_duplicates", { p_table: table, p_email: v.email ?? null, p_phone: phone ?? null, p_name: v.name ?? null });
+  const found = new Map<string, { label: string; matched: string }>();
+  for (const phone of [v.phone, v.mobile !== v.phone ? v.mobile : undefined]) {
+    if (phone === undefined && found.size) continue;
+    const { data } = await ask(phone);
+    ((data as any[]) || []).forEach((d) => found.set(d.id, { label: d.label || "(no name)", matched: d.matched }));
+  }
+  return [...found.values()];
+}
+
 export function useFieldForm(moduleApi: string) {
   const refineForm = useForm();
+  const { modal } = App.useApp();
   const record = refineForm.query?.data?.data as any;
   const [chosen, setChosen] = useState<string>();
   const fieldsInfo = useModuleFields(moduleApi, { layoutId: chosen ?? record?.layout_id });
   const layout = fieldsInfo.layout;
   const formProps = {
     ...refineForm.formProps,
-    onFinish: (values: any) =>
-      refineForm.onFinish({
-        ...values,
-        // Standard is stored as null (same as imported / webhook records).
-        ...(layout ? { layout_id: layout.is_standard ? null : layout.id } : {}),
-        custom_fields: { ...(record?.custom_fields ?? {}), ...(values?.custom_fields ?? {}) },
-      }),
+    onFinish: async (values: any) => {
+      const save = () =>
+        refineForm.onFinish({
+          ...values,
+          // Standard is stored as null (same as imported / webhook records).
+          ...(layout ? { layout_id: layout.is_standard ? null : layout.id } : {}),
+          custom_fields: { ...(record?.custom_fields ?? {}), ...(values?.custom_fields ?? {}) },
+        });
+      const table = DUPLICATE_TABLES[moduleApi];
+      if (!refineForm.id && table) {
+        const dups = await findDuplicates(table, values ?? {});
+        if (dups.length) {
+          return new Promise<void>((resolve) =>
+            modal.confirm({
+              title: "This may be a duplicate",
+              content: (
+                <div>
+                  <div>Already in your CRM:</div>
+                  <ul style={{ paddingLeft: 18, margin: "8px 0" }}>
+                    {dups.map((d, i) => <li key={i}>{d.label} <Typography.Text type="secondary">(same {d.matched})</Typography.Text></li>)}
+                  </ul>
+                  <div>Save this one anyway?</div>
+                </div>
+              ),
+              okText: "Save anyway",
+              cancelText: "Don't save",
+              onOk: async () => { await save(); resolve(); },
+              onCancel: () => resolve(),
+            }),
+          );
+        }
+      }
+      return save();
+    },
   };
   const bodyProps = {
     module: fieldsInfo.module,

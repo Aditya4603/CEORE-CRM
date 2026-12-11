@@ -19,6 +19,7 @@ import {
   type ViewState,
 } from "./listTools";
 import { useIdentity } from "../identity";
+import { BulkBar, ExportButton } from "./bulkTools";
 
 export type BaseColumn = {
   title: string;
@@ -77,14 +78,20 @@ export const ModuleList = ({
     return out;
   }, [st.conds, st.search, fields, searchFields]);
 
-  const { tableProps, setFilters, sorters, setSorters } = useTable({
+  const { tableProps, tableQuery, setFilters, sorters, setSorters } = useTable({
     resource,
     syncWithLocation: false,
     sorters: { initial: st.sorters },
     queryOptions: { enabled: !fieldsLoading && st.layout === "list" },
   });
+  const [selected, setSelected] = useState<string[]>([]);
+  const [allMatching, setAllMatching] = useState(false);
+  const clearSelection = () => {
+    setSelected([]);
+    setAllMatching(false);
+  };
   const filtersKey = JSON.stringify(filters);
-  useEffect(() => { setFilters(filters, "replace"); }, [filtersKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setFilters(filters, "replace"); clearSelection(); }, [filtersKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (JSON.stringify(sorters) !== JSON.stringify(st.sorters)) update({ sorters }); }, [sorters]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const builtIns: BuiltInView[] = [
@@ -135,6 +142,7 @@ export const ModuleList = ({
               value={liveColumns} onChange={(columns) => update({ columns })} optionFilterProp="label"
               options={fields.filter((f) => !keys.has(f.api_name)).map((f) => ({ label: f.label, value: f.api_name }))} />
           ) : null}
+          <ExportButton resource={resource} plural={plural} filters={filters} sorters={sorters} fields={fields} members={members} />
         </Space>
         <FilterChips conds={st.conds} fields={fields} members={members} onChange={(conds) => update({ conds })} />
       </Space>
@@ -144,9 +152,25 @@ export const ModuleList = ({
       {isBoard ? (
         board!(filters, sorters, formFields)
       ) : (
+        <>
+        {selected.length ? (
+          <BulkBar resource={resource} plural={plural} selected={selected}
+            total={(tableProps.pagination as any)?.total ?? 0} pageCount={(tableProps.dataSource as any[])?.length ?? 0}
+            allMatching={allMatching} setAllMatching={setAllMatching} clear={clearSelection}
+            filters={filters} sorters={sorters} fields={formFields} members={members} role={me?.role}
+            onDone={() => tableQuery.refetch()} />
+        ) : null}
         <Table
           {...(tableProps as any)}
           rowKey="id"
+          rowSelection={{
+            selectedRowKeys: selected,
+            preserveSelectedRowKeys: true,
+            onChange: (keys: React.Key[]) => {
+              setSelected(keys as string[]);
+              setAllMatching(false);
+            },
+          }}
           scroll={{ x: "max-content" }}
           pagination={{
             ...(tableProps.pagination as any),
@@ -176,6 +200,7 @@ export const ModuleList = ({
             )}
           />
         </Table>
+        </>
       )}
     </>
   );
