@@ -3,11 +3,12 @@
 // database, so Settings -> Modules & Fields can change them without code.
 // Built-in fields bind to their real column; company-added fields (cf_*)
 // bind to custom_fields.<api_name>.
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { useList, useOne } from "@refinedev/core";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useList, useOne, useBack } from "@refinedev/core";
 import { useForm, useSelect } from "@refinedev/antd";
 import {
   App,
+  Button,
   Card,
   Checkbox,
   Col,
@@ -438,6 +439,7 @@ export const FieldFormBody = ({
   layoutId,
   onLayoutChange,
   pipelineIds = [],
+  resetKey = 0,
 }: {
   module: any;
   fields: FieldDef[];
@@ -447,6 +449,7 @@ export const FieldFormBody = ({
   layoutId?: string;
   onLayoutChange?: (id: string) => void;
   pipelineIds?: string[];
+  resetKey?: number;
 }) => {
   const form = Form.useFormInstance();
   const members = useMembers();
@@ -467,7 +470,7 @@ export const FieldFormBody = ({
     });
     form.setFieldsValue(defaults);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isCreate, fields.length, me]);
+  }, [isCreate, fields.length, me, resetKey]);
 
   if (isLoading) return <Spin style={{ display: "block", margin: "40px auto" }} />;
   if (!fields.length) return <Empty description="No fields are set up for this module" />;
@@ -529,8 +532,25 @@ async function findDuplicates(table: string, v: any) {
 }
 
 export function useFieldForm(moduleApi: string) {
-  const refineForm = useForm();
-  const { modal } = App.useApp();
+  // "Save & New" keeps the user on a fresh form; plain Save goes to the list.
+  const andNew = useRef(false);
+  const [resetKey, setResetKey] = useState(0);
+  const { modal, message } = App.useApp();
+  const back = useBack();
+  const refineForm = useForm({
+    redirect: false,
+    onMutationSuccess: (data: any) => {
+      if (andNew.current) {
+        andNew.current = false;
+        refineForm.form.resetFields();
+        setResetKey((k) => k + 1);
+        window.scrollTo({ top: 0 });
+        message.success("Saved. Add the next one.");
+      } else {
+        refineForm.redirect("list", data?.data?.id);
+      }
+    },
+  });
   const record = refineForm.query?.data?.data as any;
   const [chosen, setChosen] = useState<string>();
   const fieldsInfo = useModuleFields(moduleApi, { layoutId: chosen ?? record?.layout_id });
@@ -580,8 +600,36 @@ export function useFieldForm(moduleApi: string) {
     layoutId: layout?.id,
     onLayoutChange: setChosen,
     pipelineIds: fieldsInfo.pipelineIds,
+    resetKey,
   };
-  return { ...refineForm, formProps, record, ...fieldsInfo, bodyProps };
+  const saving = !!refineForm.saveButtonProps.loading;
+  const saveButtonProps = {
+    ...refineForm.saveButtonProps,
+    onClick: () => {
+      andNew.current = false;
+      refineForm.saveButtonProps.onClick?.();
+    },
+  };
+  // Cancel · Save & New (new records only) · Save — shown in a bar that stays visible.
+  const footerButtons = ({ defaultButtons }: { defaultButtons: React.ReactNode }) => (
+    <>
+      <Button onClick={() => back()} disabled={saving}>Cancel</Button>
+      {!refineForm.id ? (
+        <Button
+          disabled={saving}
+          onClick={() => {
+            andNew.current = true;
+            refineForm.form.submit();
+          }}
+        >
+          Save &amp; New
+        </Button>
+      ) : null}
+      {defaultButtons}
+    </>
+  );
+  const footerButtonProps = { className: "crm-form-footer" };
+  return { ...refineForm, formProps, saveButtonProps, footerButtons, footerButtonProps, record, ...fieldsInfo, bodyProps };
 }
 
 // ---- Read-only details -----------------------------------------------------

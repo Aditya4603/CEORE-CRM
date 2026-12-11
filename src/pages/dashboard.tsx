@@ -28,6 +28,7 @@ import { StagePill, kindColor } from "../components/stagePill";
 import { usePipelines } from "../components/fieldForm";
 import { ErrorState } from "../components/feedback";
 import { PendingInvites } from "./users";
+import { GettingStarted } from "../components/gettingStarted";
 
 const { Title, Text } = Typography;
 
@@ -217,6 +218,8 @@ export const Dashboard = () => {
         </Title>
         <Text type="secondary">Here's your sales pipeline at a glance</Text>
       </div>
+
+      <GettingStarted />
 
       <Row gutter={[16, 16]} style={{ marginTop: 20 }}>
         <Col xs={12} lg={6}>

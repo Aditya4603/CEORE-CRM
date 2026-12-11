@@ -32,6 +32,8 @@ export const OrganizationList = () => (
       moduleApi="organizations"
       resource="crm_organizations"
       plural="Companies"
+      createPath="/organizations/create"
+      emptyHint="Companies are the businesses you sell to."
       searchFields={["name", "email", "phone", "city", "industry"]}
       searchPlaceholder="Search company, email, phone, city"
       defaultSort={[{ field: "name", order: "asc" }]}
@@ -49,9 +51,9 @@ export const OrganizationList = () => (
 
 // Create / Edit: fields come from Settings → Modules and Fields (crm_fields).
 export const OrganizationCreate = () => {
-  const { formProps, saveButtonProps, bodyProps } = useFieldForm("organizations");
+  const { formProps, saveButtonProps, footerButtons, footerButtonProps, bodyProps } = useFieldForm("organizations");
   return (
-    <Create title="New company" saveButtonProps={saveButtonProps}>
+    <Create title="New company" saveButtonProps={saveButtonProps} footerButtons={footerButtons} footerButtonProps={footerButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
         <FieldFormBody {...bodyProps} isCreate />
       </Form>
@@ -60,9 +62,9 @@ export const OrganizationCreate = () => {
 };
 
 export const OrganizationEdit = () => {
-  const { formProps, saveButtonProps, bodyProps } = useFieldForm("organizations");
+  const { formProps, saveButtonProps, footerButtons, footerButtonProps, bodyProps } = useFieldForm("organizations");
   return (
-    <Edit saveButtonProps={saveButtonProps}>
+    <Edit saveButtonProps={saveButtonProps} footerButtons={footerButtons} footerButtonProps={footerButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
         <FieldFormBody {...bodyProps} />
       </Form>

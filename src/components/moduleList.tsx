@@ -3,9 +3,10 @@
 // columns, optional board layout. The current state is remembered per browser.
 import { useTable, getDefaultSortOrder, EditButton, ShowButton, DeleteButton } from "@refinedev/antd";
 import type { CrudFilter, CrudSort } from "@refinedev/core";
-import { Table, Space, Input, Select, Segmented } from "antd";
-import { AppstoreOutlined, UnorderedListOutlined } from "@ant-design/icons";
+import { Table, Space, Input, Select, Segmented, Alert, Button, Empty } from "antd";
+import { AppstoreOutlined, UnorderedListOutlined, PlusOutlined } from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import { FieldValue, useMembers, useModuleFields, type FieldDef } from "./fieldForm";
 import {
   condsToFilters,
@@ -33,8 +34,11 @@ type Saved = ViewState & { viewId: string; search: string };
 
 export const ModuleList = ({
   moduleApi, resource, plural, searchFields, searchPlaceholder, defaultSort, baseColumns, baseKeys,
-  extraViews = [], board, boardLabel = "Kanban", defaultLayout = "list",
+  extraViews = [], board, boardLabel = "Kanban", defaultLayout = "list", createPath, emptyHint, emptyActions,
 }: {
+  createPath: string; // "/leads/create"
+  emptyHint?: string; // one line under "No leads yet"
+  emptyActions?: React.ReactNode; // extra buttons in the empty state (Import, Webhook…)
   moduleApi: string;
   resource: string;
   plural: string; // "Leads"
@@ -116,6 +120,32 @@ export const ModuleList = ({
     field ? { dataIndex: field, sorter: true, sortOrder: getDefaultSortOrder(field, sorters) } : {};
   const isBoard = !!board && st.layout === "kanban";
 
+  // Is anything narrowing the list? Then say so, with a one-click way back.
+  const navigate = useNavigate();
+  const [searchKey, setSearchKey] = useState(0);
+  const narrowed = st.viewId !== "all" || st.conds.length > 0 || !!st.search.trim();
+  const viewName = builtIns.find((v) => v.id === st.viewId)?.name ?? "a saved view";
+  const showAll = () => {
+    selectView("all", {});
+    update({ search: "" });
+    setSearchKey((k) => k + 1);
+  };
+  const noun = plural.toLowerCase();
+  const emptyText = narrowed ? (
+    <Empty description={`No ${noun} match this view`}>
+      <Button onClick={showAll}>Show all {noun}</Button>
+    </Empty>
+  ) : (
+    <Empty description={<><div style={{ fontWeight: 600, color: "#101322" }}>No {noun} yet</div>{emptyHint ? <div>{emptyHint}</div> : null}</>}>
+      <Space wrap style={{ justifyContent: "center" }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate(createPath)}>
+          Add your first {noun.replace(/s$/, "").replace(/ie$/, "y")}
+        </Button>
+        {emptyActions}
+      </Space>
+    </Empty>
+  );
+
   return (
     <>
       <Space direction="vertical" style={{ width: "100%", marginBottom: 12 }} size={10}>
@@ -134,7 +164,7 @@ export const ModuleList = ({
           ) : null}
         </Space>
         <Space wrap>
-          <Input.Search allowClear placeholder={searchPlaceholder} style={{ width: 300 }}
+          <Input.Search key={searchKey} allowClear placeholder={searchPlaceholder} style={{ width: 300 }}
             defaultValue={st.search} onSearch={(q) => update({ search: q })} />
           <FilterButton count={st.conds.length} onClick={() => setFilterOpen(true)} />
           {!isBoard ? (
@@ -145,6 +175,20 @@ export const ModuleList = ({
           <ExportButton resource={resource} plural={plural} filters={filters} sorters={sorters} fields={fields} members={members} />
         </Space>
         <FilterChips conds={st.conds} fields={fields} members={members} onChange={(conds) => update({ conds })} />
+        {narrowed ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ padding: "6px 12px" }}
+            message={
+              <span>
+                Showing <b>{st.viewId !== "all" ? viewName : st.conds.length ? `filtered ${noun}` : noun}</b>
+                {st.search.trim() ? <> matching “{st.search.trim()}”</> : null}. Some {noun} may be hidden.
+              </span>
+            }
+            action={<Button size="small" onClick={showAll}>Show all {noun}</Button>}
+          />
+        ) : null}
       </Space>
       <FilterPanel title={`Filter ${plural.toLowerCase()} by`} open={filterOpen} onClose={() => setFilterOpen(false)}
         fields={fields} members={members} conds={st.conds} onApply={(conds) => update({ conds })} />
@@ -163,6 +207,7 @@ export const ModuleList = ({
         <Table
           {...(tableProps as any)}
           rowKey="id"
+          locale={{ emptyText }}
           rowSelection={{
             selectedRowKeys: selected,
             preserveSelectedRowKeys: true,

@@ -35,6 +35,8 @@ export const DealList = () => (
       moduleApi="deals"
       resource="crm_deals"
       plural="Deals"
+      createPath="/deals/create"
+      emptyHint="Deals track the sales you're working on, stage by stage. Converting a lead also creates one."
       searchFields={["name"]}
       searchPlaceholder="Search deal name"
       defaultSort={[{ field: "created_at", order: "desc" }]}
@@ -66,9 +68,9 @@ export const DealList = () => (
 // Create / Edit: fields (incl. Pipeline -> Stage) come from Settings (crm_fields).
 // Company -> Contact linking lives in the shared lookup field.
 export const DealCreate = () => {
-  const { formProps, saveButtonProps, bodyProps } = useFieldForm("deals");
+  const { formProps, saveButtonProps, footerButtons, footerButtonProps, bodyProps } = useFieldForm("deals");
   return (
-    <Create title="New deal" saveButtonProps={saveButtonProps}>
+    <Create title="New deal" saveButtonProps={saveButtonProps} footerButtons={footerButtons} footerButtonProps={footerButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
         <FieldFormBody {...bodyProps} isCreate />
       </Form>
@@ -77,9 +79,9 @@ export const DealCreate = () => {
 };
 
 export const DealEdit = () => {
-  const { formProps, saveButtonProps, bodyProps } = useFieldForm("deals");
+  const { formProps, saveButtonProps, footerButtons, footerButtonProps, bodyProps } = useFieldForm("deals");
   return (
-    <Edit saveButtonProps={saveButtonProps}>
+    <Edit saveButtonProps={saveButtonProps} footerButtons={footerButtons} footerButtonProps={footerButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
         <FieldFormBody {...bodyProps} />
       </Form>

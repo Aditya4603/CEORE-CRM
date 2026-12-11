@@ -25,7 +25,11 @@ import {
   Switch,
   Tag,
   Descriptions,
+  Empty,
+  Button,
 } from "antd";
+import { PlusOutlined } from "@ant-design/icons";
+import { Link } from "react-router";
 import dayjs from "dayjs";
 import {
   ACTIVITY_TYPES,
@@ -51,7 +55,17 @@ export const ActivityList = () => {
   });
   return (
     <List title="Activities">
-      <Table {...(tableProps as any)} rowKey="id">
+      <Table
+        {...(tableProps as any)}
+        rowKey="id"
+        locale={{
+          emptyText: (
+            <Empty description="No activities yet. Log calls, meetings and follow-ups here.">
+              <Link to="/activities/create"><Button type="primary" icon={<PlusOutlined />}>Add an activity</Button></Link>
+            </Empty>
+          ),
+        }}
+      >
         <Table.Column
           dataIndex="type"
           title="Type"

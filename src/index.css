@@ -482,3 +482,14 @@ body {
 .login-chart-dot {
   filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.95));
 }
+
+/* ============================================================
+   Record forms — the Save / Cancel bar stays visible while scrolling
+   ============================================================ */
+.ant-card-actions:has(.crm-form-footer) {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  background: #ffffff;
+  box-shadow: 0 -4px 12px rgba(16, 19, 34, 0.06);
+}

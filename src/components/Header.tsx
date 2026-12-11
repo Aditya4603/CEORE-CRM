@@ -1,4 +1,4 @@
-import { Layout, Dropdown, Button, Space, Typography, Badge } from "antd";
+import { Layout, Dropdown, Button, Space, Typography, Badge, Popover, Empty } from "antd";
 import {
   PlusOutlined,
   DownOutlined,
@@ -10,17 +10,79 @@ import {
   LogoutOutlined,
   BellOutlined,
 } from "@ant-design/icons";
-import { useGetIdentity, useLogout } from "@refinedev/core";
+import { useGetIdentity, useList, useLogout } from "@refinedev/core";
 import { useNavigate } from "react-router";
+import { useState } from "react";
+import dayjs from "dayjs";
 import { EntityAvatar } from "./ui";
 import { GlobalSearch } from "./GlobalSearch";
 
 const { Text } = Typography;
 
+// Bell = my open tasks that are overdue or due today (nothing else, no fake dot).
+const NotificationBell = ({ userId }: { userId?: string }) => {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const { result, query } = useList({
+    resource: "crm_activities",
+    filters: [
+      { field: "done", operator: "eq", value: false },
+      { field: "owner_id", operator: "eq", value: userId },
+      { field: "due_date", operator: "lte", value: dayjs().endOf("day").toISOString() },
+    ],
+    sorters: [{ field: "due_date", order: "asc" }],
+    pagination: { pageSize: 8 },
+    queryOptions: { enabled: !!userId, refetchInterval: 60_000 },
+  });
+  const items = (result?.data as any[]) || [];
+  const total = result?.total ?? 0;
+  const go = (path: string) => {
+    setOpen(false);
+    navigate(path);
+  };
+  const content = (
+    <div style={{ width: 300 }}>
+      {query.isLoading ? (
+        <Text type="secondary">Loading…</Text>
+      ) : items.length === 0 ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="You're all caught up" style={{ margin: "8px 0" }} />
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {items.map((a) => {
+            const overdue = dayjs(a.due_date).isBefore(dayjs().startOf("day"));
+            return (
+              <a key={a.id} onClick={() => go(`/activities/show/${a.id}`)}
+                style={{ padding: "8px 4px", borderBottom: "1px solid #f1f3f5", color: "#101322" }}>
+                <div style={{ fontWeight: 600 }}>{a.subject || a.type || "Task"}</div>
+                <Text style={{ fontSize: 12 }} type={overdue ? "danger" : "secondary"}>
+                  {overdue ? "Overdue · " : "Due today · "}
+                  {dayjs(a.due_date).format("DD MMM, HH:mm")}
+                </Text>
+              </a>
+            );
+          })}
+        </div>
+      )}
+      <div style={{ textAlign: "right", marginTop: 8 }}>
+        <a onClick={() => go("/tasks")}>Open Tasks →</a>
+      </div>
+    </div>
+  );
+  return (
+    <Popover trigger="click" placement="bottomRight" open={open} onOpenChange={setOpen}
+      title={total ? `${total} task${total === 1 ? " needs" : "s need"} attention` : "Notifications"} content={content}>
+      <Badge count={total} size="small" offset={[-4, 4]} color="#e8590c">
+        <Button type="text" shape="circle" aria-label="Notifications"
+          icon={<BellOutlined style={{ fontSize: 18, color: "#55596b" }} />} />
+      </Badge>
+    </Popover>
+  );
+};
+
 export const Header = () => {
   const navigate = useNavigate();
   const { mutate: logout } = useLogout();
-  const { data: identity } = useGetIdentity<{ name?: string; email?: string }>();
+  const { data: identity } = useGetIdentity<{ id?: string; name?: string; email?: string }>();
 
   const newItems = [
     { key: "l", icon: <FunnelPlotOutlined />, label: "Lead", path: "/leads/create" },
@@ -70,13 +132,7 @@ export const Header = () => {
         </Button>
       </Dropdown>
 
-      <Badge dot offset={[-4, 4]} color="#e8590c">
-        <Button
-          type="text"
-          shape="circle"
-          icon={<BellOutlined style={{ fontSize: 18, color: "#55596b" }} />}
-        />
-      </Badge>
+      <NotificationBell userId={identity?.id} />
 
       <div style={{ width: 1, height: 28, background: "#eef0f6" }} />
 

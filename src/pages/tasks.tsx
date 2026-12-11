@@ -14,8 +14,11 @@ import {
   Typography,
   Space,
   Checkbox,
+  Empty,
+  Button,
 } from "antd";
 import {
+  PlusOutlined,
   ClockCircleOutlined,
   WarningOutlined,
   CalendarOutlined,
@@ -191,6 +194,15 @@ export const Tasks = () => {
           rowKey="id"
           loading={query?.isLoading}
           pagination={{ pageSize: 12, hideOnSinglePage: true }}
+          locale={{
+            emptyText: (
+              <Empty description={view === "open" && !tasks.length ? "No tasks yet. Add calls, meetings and follow-ups so nothing slips." : "Nothing here"}>
+                {view === "open" && !tasks.length ? (
+                  <Link to="/activities/create"><Button type="primary" icon={<PlusOutlined />}>Add a task</Button></Link>
+                ) : null}
+              </Empty>
+            ),
+          }}
         >
           <Table.Column
             title="Done"

@@ -59,6 +59,14 @@ export const LeadList = () => {
         moduleApi="leads"
         resource="crm_leads"
         plural="Leads"
+        createPath="/leads/create"
+        emptyHint="Add one by hand, import them from Zoho or Excel, or connect your website form."
+        emptyActions={
+          <>
+            <Button icon={<UploadOutlined />} onClick={() => navigate("/leads/import")}>Import leads</Button>
+            <Button icon={<ApiOutlined />} onClick={() => navigate("/leads/webhook")}>Connect a lead source</Button>
+          </>
+        }
         searchFields={["first_name", "last_name", "email", "phone", "mobile", "company_name"]}
         searchPlaceholder="Search name, email, phone, company"
         defaultSort={[{ field: "created_at", order: "desc" }]}
@@ -100,9 +108,9 @@ export const LeadList = () => {
 
 // ---- Create / Edit: fields come from Settings (crm_fields) ----------------
 export const LeadCreate = () => {
-  const { formProps, saveButtonProps, bodyProps } = useFieldForm("leads");
+  const { formProps, saveButtonProps, footerButtons, footerButtonProps, bodyProps } = useFieldForm("leads");
   return (
-    <Create title="New lead" saveButtonProps={saveButtonProps}>
+    <Create title="New lead" saveButtonProps={saveButtonProps} footerButtons={footerButtons} footerButtonProps={footerButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
         <FieldFormBody {...bodyProps} isCreate />
       </Form>
@@ -111,9 +119,9 @@ export const LeadCreate = () => {
 };
 
 export const LeadEdit = () => {
-  const { formProps, saveButtonProps, bodyProps } = useFieldForm("leads");
+  const { formProps, saveButtonProps, footerButtons, footerButtonProps, bodyProps } = useFieldForm("leads");
   return (
-    <Edit saveButtonProps={saveButtonProps}>
+    <Edit saveButtonProps={saveButtonProps} footerButtons={footerButtons} footerButtonProps={footerButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
         <FieldFormBody {...bodyProps} />
       </Form>
