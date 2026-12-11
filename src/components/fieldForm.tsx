@@ -137,6 +137,8 @@ export function useMembers(): Option[] {
     });
   }, []);
   return useMemo(() => {
+    // Sales reps can only own their own records (enforced by the database).
+    if (me?.role === "rep") return [{ value: me.userId, label: me.name || me.email || "Me" }];
     const opts = [...members];
     if (me && !opts.some((o) => o.value === me.userId)) {
       opts.unshift({ value: me.userId, label: me.name || me.email || "Me" });

@@ -61,6 +61,7 @@ import {
   LayoutEditor,
   PipelinesSettings,
   AuditLog,
+  UsersSettings,
 } from "./pages";
 
 // CRM brand mark — two people + a growth arrow (relationships + growth),
@@ -204,6 +205,7 @@ function App() {
                   <Route path="modules/:api" element={<LayoutEditor />} />
                   <Route path="pipelines" element={<PipelinesSettings />} />
                   <Route path="audit-log" element={<AuditLog />} />
+                  <Route path="users" element={<UsersSettings />} />
                 </Route>
 
                 <Route path="*" element={<ErrorComponent />} />

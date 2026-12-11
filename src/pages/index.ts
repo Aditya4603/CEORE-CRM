@@ -27,3 +27,4 @@ export {
   ActivityShow,
 } from "./activities";
 export { AuditLog } from "./auditLog";
+export { UsersSettings } from "./users";

@@ -18,6 +18,7 @@ export const TABLE_LABELS: Record<string, string> = {
   crm_activities: "Activity",
   crm_fields: "Field",
   crm_pipelines: "Pipeline",
+  crm_users: "User",
 };
 export const SHOW_PATH: Record<string, string> = {
   crm_leads: "/leads/show/",

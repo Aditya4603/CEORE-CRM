@@ -27,6 +27,7 @@ import { EntityAvatar, Money } from "../components/ui";
 import { StagePill, kindColor } from "../components/stagePill";
 import { usePipelines } from "../components/fieldForm";
 import { ErrorState } from "../components/feedback";
+import { PendingInvites } from "./users";
 
 const { Title, Text } = Typography;
 
@@ -205,6 +206,7 @@ export const Dashboard = () => {
 
   return (
     <div style={{ padding: 24 }}>
+      <PendingInvites />
       <div className="crm-welcome">
         <span className="crm-eyebrow">
           <EyebrowIcon period={period} />

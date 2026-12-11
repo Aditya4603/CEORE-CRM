@@ -135,11 +135,15 @@ export const SettingsHome = () => {
           </Card>
         </div>
         <Title level={4} style={{ marginTop: 28 }}><HistoryOutlined /> Security</Title>
-        <Text type="secondary">See who created, changed or deleted what, and restore deleted records.</Text>
+        <Text type="secondary">Who can see what, and who created, changed or deleted what.</Text>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
           <Card hoverable size="small" onClick={() => navigate("/settings/audit-log")}>
             <Text strong>Audit log</Text>
             <div><Text type="secondary" style={{ fontSize: 12 }}>View →</Text></div>
+          </Card>
+          <Card hoverable size="small" onClick={() => navigate("/settings/users")}>
+            <Text strong>Users and roles</Text>
+            <div><Text type="secondary" style={{ fontSize: 12 }}>Manage →</Text></div>
           </Card>
         </div>
       </Card>
