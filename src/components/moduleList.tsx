@@ -158,7 +158,7 @@ export const ModuleList = ({
               {...sortProps(c.sortField)} render={(_, r: any) => c.render(r)} />
           ))}
           {extraFields.map((f) => (
-            <Table.Column key={f.api_name} title={f.label} {...sortProps(fieldPath(f))}
+            <Table.Column key={fieldPath(f)} title={f.label} {...sortProps(fieldPath(f))}
               render={(_, r: any) => <FieldValue f={f} record={r} members={members} />} />
           ))}
           <Table.Column
