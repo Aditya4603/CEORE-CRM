@@ -40,22 +40,22 @@ export const ContactList = () => (
 
 // Create / Edit: fields come from Settings → Modules and Fields (crm_fields).
 export const ContactCreate = () => {
-  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("contacts");
+  const { formProps, saveButtonProps, bodyProps } = useFieldForm("contacts");
   return (
     <Create title="New contact" saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <FieldFormBody module={module} fields={fields} isLoading={isLoading} isCreate />
+        <FieldFormBody {...bodyProps} isCreate />
       </Form>
     </Create>
   );
 };
 
 export const ContactEdit = () => {
-  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("contacts");
+  const { formProps, saveButtonProps, bodyProps } = useFieldForm("contacts");
   return (
     <Edit saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <FieldFormBody module={module} fields={fields} isLoading={isLoading} />
+        <FieldFormBody {...bodyProps} />
       </Form>
     </Edit>
   );

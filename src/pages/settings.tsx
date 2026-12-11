@@ -5,8 +5,9 @@
 // crm_save_layout RPC (admins only; the database blocks unsafe changes).
 import { useEffect, useState } from "react";
 import { useList } from "@refinedev/core";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -50,7 +51,7 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 import { supabaseClient } from "../supabaseClient";
-import type { FieldDef } from "../components/fieldForm";
+import { useLayouts, usePipelines, type FieldDef, type Layout } from "../components/fieldForm";
 
 const { Text, Title } = Typography;
 
@@ -174,19 +175,46 @@ const LayoutEditorInner = () => {
   const [drag, setDrag] = useState<Drag>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ draft: Draft; isNew: boolean } | null>(null);
+  const [layoutModal, setLayoutModal] = useState<"new" | "settings" | null>(null);
+
+  // Which layout is being edited (?layout=<id>; default Standard).
+  const [params, setParams] = useSearchParams();
+  const { layouts, pipelinesOf, refetch: refetchLayouts, isLoading: layoutsLoading } = useLayouts(module?.id);
+  const standard = layouts.find((l) => l.is_standard);
+  const current = layouts.find((l) => l.id === params.get("layout")) ?? standard;
+  const isStd = !current || current.is_standard;
+  const { pipelines } = usePipelines();
 
   // Load (and re-load after save / cancel).
   const reset = () => {
-    const rows = ((fieldRes?.data as Draft[]) || []).map((f) => ({ ...f, key: f.id }));
-    const secs: string[] = Array.isArray(module?.sections) ? [...module.sections] : [];
-    rows.forEach((f) => !secs.includes(f.section) && secs.push(f.section));
+    const all = ((fieldRes?.data as Draft[]) || []).map((f) => ({ ...f, key: f.id }));
+    let rows = all;
+    let secs: string[];
+    if (current && !current.is_standard) {
+      // Another layout: its own sections and placement; fields not placed are unused here.
+      const placed = new Map((current.placement ?? []).map((p) => [p.field_id, p]));
+      rows = all.map((f) => {
+        const p = placed.get(f.id);
+        return p ? { ...f, section: p.section, col: p.col, position: p.position, is_unused: false } : { ...f, is_unused: true };
+      });
+      secs = [...(current.sections ?? [])];
+    } else {
+      secs = Array.isArray(module?.sections) ? [...module.sections] : [];
+    }
+    rows.filter((f) => !f.is_unused).forEach((f) => !secs.includes(f.section) && secs.push(f.section));
     rows.sort((a, b) => secs.indexOf(a.section) - secs.indexOf(b.section) || a.col - b.col || a.position - b.position);
     setSections(secs);
     setFields(rows);
     setDeleted([]);
     setDirty(false);
   };
-  useEffect(reset, [fieldRes?.data, module?.sections]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(reset, [fieldRes?.data, module?.sections, current]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const switchLayout = (id: string) => {
+    const go = () => setParams(id === standard?.id ? {} : { layout: id });
+    if (dirty) modal.confirm({ title: "Discard your changes?", okText: "Discard", onOk: go });
+    else go();
+  };
 
   const change = (fn: (f: Draft[]) => Draft[]) => { setFields(fn); setDirty(true); };
   const inLayout = fields.filter((f) => !f.is_unused);
@@ -232,7 +260,7 @@ const LayoutEditorInner = () => {
   const removeField = (f: Draft) =>
     modal.confirm({
       title: `Delete field "${f.label}"?`,
-      content: "Any values saved in this field are no longer shown. This can't be undone after you save.",
+      content: "It is removed from every layout, and values saved in it are no longer shown. This can't be undone after you save.",
       okText: "Delete", okButtonProps: { danger: true },
       onOk: () => {
         change((list) => list.filter((x) => x.key !== f.key));
@@ -283,11 +311,12 @@ const LayoutEditorInner = () => {
     setSaving(true);
     const { data, error } = await supabaseClient.rpc("crm_save_layout", {
       p_module_id: module.id, p_sections: sections, p_fields: payload, p_deleted: deleted,
+      p_layout_id: isStd ? null : current!.id,
     });
     setSaving(false);
     if (error) return message.error(error.message);
     message.success(`Layout saved${data?.inserted ? ` · ${data.inserted} new field(s)` : ""}`);
-    await Promise.all([modQuery.refetch(), fieldQuery.refetch()]);
+    await Promise.all([modQuery.refetch(), fieldQuery.refetch(), refetchLayouts()]);
   };
 
   const cancel = () => {
@@ -295,7 +324,7 @@ const LayoutEditorInner = () => {
     modal.confirm({ title: "Discard your changes?", okText: "Discard", onOk: reset });
   };
 
-  if (modQuery.isLoading || (module && fieldQuery.isLoading)) return <Spin style={{ display: "block", margin: "80px auto" }} />;
+  if (modQuery.isLoading || (module && (fieldQuery.isLoading || layoutsLoading))) return <Spin style={{ display: "block", margin: "80px auto" }} />;
   if (!module) return <Result status="404" title="Module not found" />;
 
   const fieldMenu = (f: Draft) => ({
@@ -402,11 +431,29 @@ const LayoutEditorInner = () => {
       <div style={{ flex: 1, minWidth: 0 }}>
         <Card size="small" style={{ marginBottom: 12 }} styles={{ body: { display: "flex", alignItems: "center", gap: 12 } }}>
           <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate("/settings")} />
-          <Title level={5} style={{ margin: 0, flex: 1 }}>{module.label} · Standard layout</Title>
+          <Title level={5} style={{ margin: 0 }}>{module.label} · Layout</Title>
+          <Select value={current?.id} onChange={switchLayout} style={{ minWidth: 180 }}
+            options={layouts.map((l) => ({ label: l.name, value: l.id }))} />
+          <Button icon={<PlusOutlined />} onClick={() => setLayoutModal("new")}>New layout</Button>
+          <Button icon={<SettingOutlined />} onClick={() => setLayoutModal("settings")} disabled={!current}>Layout settings</Button>
+          <div style={{ flex: 1 }} />
           {dirty ? <Tag color="orange">Unsaved changes</Tag> : null}
           <Button onClick={cancel}>Cancel</Button>
           <Button type="primary" loading={saving} disabled={!dirty} onClick={save}>Save</Button>
         </Card>
+        {module.api_name === "deals" && current ? (
+          <Alert type="info" showIcon style={{ marginBottom: 12 }}
+            title={(() => {
+              const ids = pipelinesOf(current.id);
+              return ids.length
+                ? `Deals with this layout can use: ${ids.map((id) => pipelines.find((p) => p.id === id)?.name ?? "…").join(", ")}`
+                : "Deals with this layout can use every pipeline.";
+            })()} />
+        ) : null}
+        {!isStd ? (
+          <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+            title="Field names, choices and 'required' are shared by all layouts. A field you add here starts hidden on the other layouts." />
+        ) : null}
         <Card styles={{ body: { background: "#f6f7fb" } }}>
           <Title level={5} style={{ marginTop: 0 }}>Create {module.singular_label || module.label}</Title>
           {sections.map((s) => (
@@ -435,7 +482,128 @@ const LayoutEditorInner = () => {
           onSave={(d) => saveProps(d, editing.isNew)}
         />
       ) : null}
+      {layoutModal === "new" ? (
+        <NewLayoutModal module={module} layouts={layouts} pipelines={pipelines}
+          onCancel={() => setLayoutModal(null)}
+          onDone={async (id) => { setLayoutModal(null); await refetchLayouts(); setParams({ layout: id }); }} />
+      ) : null}
+      {layoutModal === "settings" && current ? (
+        <LayoutSettingsModal module={module} layout={current} layouts={layouts} pipelines={pipelines}
+          linked={pipelinesOf(current.id)}
+          onCancel={() => setLayoutModal(null)}
+          onDone={async (deleted) => { setLayoutModal(null); await refetchLayouts(); if (deleted) setParams({}); }} />
+      ) : null}
     </div>
+  );
+};
+
+// ---- Layouts: create / settings ------------------------------------------------
+const NewLayoutModal = ({
+  module, layouts, pipelines, onCancel, onDone,
+}: { module: any; layouts: Layout[]; pipelines: any[]; onCancel: () => void; onDone: (id: string) => void }) => {
+  const { message } = App.useApp();
+  const [form] = Form.useForm();
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    const v = await form.validateFields();
+    setBusy(true);
+    const { data, error } = await supabaseClient.rpc("crm_create_layout", {
+      p_module_id: module.id, p_name: v.name.trim(), p_clone_from: v.clone_from, p_pipelines: v.pipelines ?? [],
+    });
+    setBusy(false);
+    if (error) return message.error(error.message);
+    message.success(`Layout "${v.name.trim()}" created`);
+    onDone(data as string);
+  };
+  return (
+    <Modal open title={`New ${module.label} layout`} okText="Create layout" onOk={submit} confirmLoading={busy}
+      onCancel={onCancel} destroyOnHidden>
+      <Form form={form} layout="vertical" initialValues={{ clone_from: layouts.find((l) => l.is_standard)?.id }}>
+        <Form.Item label="Layout name" name="name" rules={[{ required: true, whitespace: true, message: "Enter a name" }]}>
+          <Input autoFocus maxLength={60} placeholder="e.g. Turing Retail" />
+        </Form.Item>
+        <Form.Item label="Start as a copy of" name="clone_from">
+          <Select options={layouts.map((l) => ({ label: l.name, value: l.id }))} />
+        </Form.Item>
+        {module.api_name === "deals" ? (
+          <Form.Item label="Pipelines for this layout" name="pipelines"
+            extra="Deals with this layout can only use these pipelines. Leave empty for all pipelines.">
+            <Select mode="multiple" allowClear placeholder="All pipelines"
+              options={pipelines.map((p) => ({ label: p.name, value: p.id }))} />
+          </Form.Item>
+        ) : null}
+      </Form>
+    </Modal>
+  );
+};
+
+const LayoutSettingsModal = ({
+  module, layout, layouts, pipelines, linked, onCancel, onDone,
+}: {
+  module: any; layout: Layout; layouts: Layout[]; pipelines: any[]; linked: string[];
+  onCancel: () => void; onDone: (deleted: boolean) => void;
+}) => {
+  const { message, modal } = App.useApp();
+  const [form] = Form.useForm();
+  const [busy, setBusy] = useState(false);
+  const others = layouts.filter((l) => l.id !== layout.id);
+  const [target, setTarget] = useState(layouts.find((l) => l.is_standard)?.id);
+  const isDeals = module.api_name === "deals";
+
+  const submit = async () => {
+    const v = await form.validateFields();
+    setBusy(true);
+    const { error } = await supabaseClient.rpc("crm_update_layout", {
+      p_id: layout.id, p_name: v.name.trim(), p_pipelines: isDeals ? v.pipelines ?? [] : null,
+    });
+    setBusy(false);
+    if (error) return message.error(error.message);
+    message.success("Layout updated");
+    onDone(false);
+  };
+
+  const remove = () =>
+    modal.confirm({
+      title: `Delete layout "${layout.name}"?`,
+      content: `Records that use it move to "${others.find((l) => l.id === target)?.name}". This can't be undone.`,
+      okText: "Delete layout", okButtonProps: { danger: true },
+      onOk: async () => {
+        const t = others.find((l) => l.id === target);
+        const { data, error } = await supabaseClient.rpc("crm_delete_layout", {
+          p_id: layout.id, p_target: t?.is_standard ? null : t?.id,
+        });
+        if (error) { message.error(error.message); throw error; }
+        message.success(`Layout deleted${data ? ` · ${data} record(s) moved` : ""}`);
+        onDone(true);
+      },
+    });
+
+  return (
+    <Modal open title={`Layout settings · ${layout.name}`} okText="Save" onOk={submit} confirmLoading={busy}
+      onCancel={onCancel} destroyOnHidden>
+      <Form form={form} layout="vertical" initialValues={{ name: layout.name, pipelines: linked }}>
+        <Form.Item label="Layout name" name="name" rules={[{ required: true, whitespace: true, message: "Enter a name" }]}>
+          <Input maxLength={60} />
+        </Form.Item>
+        {isDeals ? (
+          <Form.Item label="Pipelines for this layout" name="pipelines"
+            extra="Deals with this layout can only use these pipelines. Leave empty for all pipelines.">
+            <Select mode="multiple" allowClear placeholder="All pipelines"
+              options={pipelines.map((p) => ({ label: p.name, value: p.id }))} />
+          </Form.Item>
+        ) : null}
+      </Form>
+      {!layout.is_standard ? (
+        <Card size="small" title="Delete this layout" style={{ marginTop: 8, borderColor: "#ffccc7" }}>
+          <div style={{ marginBottom: 8 }}>Move its records to:</div>
+          <Select value={target} onChange={setTarget} style={{ width: "100%", marginBottom: 10 }}
+            options={others.map((l) => ({ label: l.name, value: l.id }))} />
+          <Button danger onClick={remove}>Delete layout</Button>
+        </Card>
+      ) : (
+        <Text type="secondary">The Standard layout can be renamed but not deleted.</Text>
+      )}
+    </Modal>
   );
 };
 

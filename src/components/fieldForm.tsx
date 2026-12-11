@@ -3,7 +3,7 @@
 // database, so Settings -> Modules & Fields can change them without code.
 // Built-in fields bind to their real column; company-added fields (cf_*)
 // bind to custom_fields.<api_name>.
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useList, useOne } from "@refinedev/core";
 import { useForm, useSelect } from "@refinedev/antd";
 import {
@@ -43,30 +43,84 @@ export type FieldDef = {
 type Option = { label: string; value: string };
 
 // ---- Data hooks -----------------------------------------------------------
-export function useModuleFields(moduleApi: string) {
+export type Layout = {
+  id: string;
+  module_id: string;
+  name: string;
+  is_standard: boolean;
+  sections: string[] | null;
+  placement: { field_id: string; section: string; col: number; position: number }[] | null;
+  position: number;
+};
+
+// A module's layouts (Standard first) and which pipelines each deal layout uses.
+export function useLayouts(moduleId?: string) {
+  const { result, query } = useList<Layout>({
+    resource: "crm_layouts",
+    filters: [{ field: "module_id", operator: "eq", value: moduleId }],
+    sorters: [{ field: "position", order: "asc" }],
+    pagination: { pageSize: 100 },
+    queryOptions: { enabled: !!moduleId },
+  });
+  const { result: links, query: linkQuery } = useList({
+    resource: "crm_layout_pipelines",
+    pagination: { pageSize: 1000 },
+    queryOptions: { enabled: !!moduleId },
+  });
+  const layouts = useMemo(
+    () => [...((result?.data as Layout[]) || [])].sort((a, b) => Number(b.is_standard) - Number(a.is_standard) || a.position - b.position),
+    [result?.data],
+  );
+  const pipelinesOf = (layoutId?: string) =>
+    ((links?.data as any[]) || []).filter((l) => l.layout_id === layoutId).map((l) => l.pipeline_id as string);
+  return { layouts, pipelinesOf, isLoading: query.isLoading, refetch: () => Promise.all([query.refetch(), linkQuery.refetch()]) };
+}
+
+// Fields of one layout (default: Standard), placed in that layout's sections.
+// everyField: every field used by any layout (for list columns and filters).
+export function useModuleFields(moduleApi: string, opts: { layoutId?: string | null; everyField?: boolean } = {}) {
   const { result: modRes, query: modQuery } = useList({
     resource: "crm_modules",
     filters: [{ field: "api_name", operator: "eq", value: moduleApi }],
     pagination: { pageSize: 1 },
   });
-  const module = (modRes?.data as any[])?.[0];
+  const baseModule = (modRes?.data as any[])?.[0];
   const { result: fieldRes, query: fieldQuery } = useList<FieldDef>({
     resource: "crm_fields",
-    filters: [{ field: "module_id", operator: "eq", value: module?.id }],
+    filters: [{ field: "module_id", operator: "eq", value: baseModule?.id }],
     sorters: [{ field: "position", order: "asc" }],
     pagination: { pageSize: 500 },
-    queryOptions: { enabled: !!module?.id },
+    queryOptions: { enabled: !!baseModule?.id },
   });
-  const fields = useMemo(
-    () => ((fieldRes?.data as FieldDef[]) || []).filter((f) => !f.is_unused),
-    [fieldRes?.data],
-  );
+  const { layouts, pipelinesOf, isLoading: layoutsLoading } = useLayouts(baseModule?.id);
+  const layout = layouts.find((l) => l.id === opts.layoutId) ?? layouts.find((l) => l.is_standard);
+
+  const { module, fields } = useMemo(() => {
+    const all = (fieldRes?.data as FieldDef[]) || [];
+    if (opts.everyField) {
+      const placed = new Set(layouts.flatMap((l) => (l.placement ?? []).map((p) => p.field_id)));
+      return { module: baseModule, fields: all.filter((f) => !f.is_unused || placed.has(f.id)) };
+    }
+    if (!layout || layout.is_standard) return { module: baseModule, fields: all.filter((f) => !f.is_unused) };
+    const byId = new Map(all.map((f) => [f.id, f]));
+    const placedFields = (layout.placement ?? [])
+      .filter((p) => byId.has(p.field_id))
+      .map((p) => ({ ...byId.get(p.field_id)!, section: p.section, col: p.col, position: p.position, is_unused: false }));
+    return { module: baseModule && { ...baseModule, sections: layout.sections ?? [] }, fields: placedFields };
+  }, [fieldRes?.data, baseModule, layout, layouts, opts.everyField]);
+
   return {
     module,
     fields,
-    isLoading: modQuery.isLoading || (!!module?.id && fieldQuery.isLoading),
+    layouts,
+    layout,
+    pipelineIds: layout ? pipelinesOf(layout.id) : [],
+    isLoading: modQuery.isLoading || (!!baseModule?.id && (fieldQuery.isLoading || layoutsLoading)),
   };
 }
+
+// Pipelines the current form's layout may use (empty = all pipelines).
+const LayoutPipelines = createContext<string[]>([]);
 
 // Company members for "Owner" fields (crm_users RLS only shows your own row).
 export function useMembers(): Option[] {
@@ -220,13 +274,19 @@ const PipelineSelect = ({
   onChange?: (v: any) => void;
   isCreate?: boolean;
 }) => {
-  const { pipelines } = usePipelines();
+  const { pipelines: all } = usePipelines();
+  // Only the pipelines linked to this layout (none linked = all pipelines).
+  const allowed = useContext(LayoutPipelines);
+  const pipelines = allowed.length ? all.filter((p) => allowed.includes(p.id)) : all;
+  const allowedKey = allowed.join(",");
   useEffect(() => {
-    if (isCreate && !value && pipelines.length) {
+    if (!pipelines.length) return;
+    const ok = pipelines.some((p) => p.id === value);
+    if ((isCreate && !value) || (value && !ok)) {
       onChange?.((pipelines.find((p) => p.is_default) || pipelines[0]).id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isCreate, value, pipelines]);
+  }, [isCreate, value, pipelines.length, allowedKey]);
   return (
     <Select
       value={value}
@@ -370,11 +430,19 @@ export const FieldFormBody = ({
   fields,
   isLoading,
   isCreate = false,
+  layouts = [],
+  layoutId,
+  onLayoutChange,
+  pipelineIds = [],
 }: {
   module: any;
   fields: FieldDef[];
   isLoading: boolean;
   isCreate?: boolean;
+  layouts?: Layout[];
+  layoutId?: string;
+  onLayoutChange?: (id: string) => void;
+  pipelineIds?: string[];
 }) => {
   const form = Form.useFormInstance();
   const members = useMembers();
@@ -401,7 +469,19 @@ export const FieldFormBody = ({
   if (!fields.length) return <Empty description="No fields are set up for this module" />;
 
   return (
-    <>
+    <LayoutPipelines.Provider value={pipelineIds}>
+      {layouts.length > 1 && onLayoutChange ? (
+        <Card size="small" style={{ marginBottom: 16 }}>
+          <Form.Item label="Layout" style={{ marginBottom: 0 }}>
+            <Select
+              value={layoutId}
+              onChange={onLayoutChange}
+              options={layouts.map((l) => ({ label: l.name, value: l.id }))}
+              style={{ maxWidth: 320 }}
+            />
+          </Form.Item>
+        </Card>
+      ) : null}
       {bySection(module, fields).map((s) => (
         <Card key={s.name} size="small" title={s.name} style={{ marginBottom: 16 }}>
           <Row gutter={24}>
@@ -420,25 +500,39 @@ export const FieldFormBody = ({
           </Row>
         </Card>
       ))}
-    </>
+    </LayoutPipelines.Provider>
   );
 };
 
 // Refine useForm + this module's fields. Saving merges custom_fields so values
 // the form doesn't show (e.g. extra columns from an import) are never lost.
+// The form follows the record's layout; new records can pick one.
 export function useFieldForm(moduleApi: string) {
-  const fieldsInfo = useModuleFields(moduleApi);
   const refineForm = useForm();
   const record = refineForm.query?.data?.data as any;
+  const [chosen, setChosen] = useState<string>();
+  const fieldsInfo = useModuleFields(moduleApi, { layoutId: chosen ?? record?.layout_id });
+  const layout = fieldsInfo.layout;
   const formProps = {
     ...refineForm.formProps,
     onFinish: (values: any) =>
       refineForm.onFinish({
         ...values,
+        // Standard is stored as null (same as imported / webhook records).
+        ...(layout ? { layout_id: layout.is_standard ? null : layout.id } : {}),
         custom_fields: { ...(record?.custom_fields ?? {}), ...(values?.custom_fields ?? {}) },
       }),
   };
-  return { ...refineForm, formProps, record, ...fieldsInfo };
+  const bodyProps = {
+    module: fieldsInfo.module,
+    fields: fieldsInfo.fields,
+    isLoading: fieldsInfo.isLoading,
+    layouts: fieldsInfo.layouts,
+    layoutId: layout?.id,
+    onLayoutChange: setChosen,
+    pipelineIds: fieldsInfo.pipelineIds,
+  };
+  return { ...refineForm, formProps, record, ...fieldsInfo, bodyProps };
 }
 
 // ---- Read-only details -----------------------------------------------------
@@ -492,11 +586,15 @@ export const FieldValue = ({ f, record, members }: { f: FieldDef; record: any; m
 };
 
 export const FieldDetails = ({ moduleApi, record }: { moduleApi: string; record: any }) => {
-  const { module, fields, isLoading } = useModuleFields(moduleApi);
+  const { module, fields, isLoading, layout, layouts } = useModuleFields(moduleApi, { layoutId: record?.layout_id });
   const members = useMembers();
   if (isLoading || !record) return <Spin />;
   return (
     <>
+      {layouts.length > 1 && layout ? (
+        <Descriptions size="small" column={1} style={{ marginBottom: 8 }}
+          items={[{ key: "layout", label: "Layout", children: layout.name }]} />
+      ) : null}
       {bySection(module, fields).map((s) => (
         <Descriptions
           key={s.name}

@@ -65,22 +65,22 @@ export const DealList = () => (
 // Create / Edit: fields (incl. Pipeline -> Stage) come from Settings (crm_fields).
 // Company -> Contact linking lives in the shared lookup field.
 export const DealCreate = () => {
-  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("deals");
+  const { formProps, saveButtonProps, bodyProps } = useFieldForm("deals");
   return (
     <Create title="New deal" saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <FieldFormBody module={module} fields={fields} isLoading={isLoading} isCreate />
+        <FieldFormBody {...bodyProps} isCreate />
       </Form>
     </Create>
   );
 };
 
 export const DealEdit = () => {
-  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("deals");
+  const { formProps, saveButtonProps, bodyProps } = useFieldForm("deals");
   return (
     <Edit saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <FieldFormBody module={module} fields={fields} isLoading={isLoading} />
+        <FieldFormBody {...bodyProps} />
       </Form>
     </Edit>
   );

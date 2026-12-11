@@ -99,22 +99,22 @@ export const LeadList = () => {
 
 // ---- Create / Edit: fields come from Settings (crm_fields) ----------------
 export const LeadCreate = () => {
-  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("leads");
+  const { formProps, saveButtonProps, bodyProps } = useFieldForm("leads");
   return (
     <Create title="New lead" saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <FieldFormBody module={module} fields={fields} isLoading={isLoading} isCreate />
+        <FieldFormBody {...bodyProps} isCreate />
       </Form>
     </Create>
   );
 };
 
 export const LeadEdit = () => {
-  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("leads");
+  const { formProps, saveButtonProps, bodyProps } = useFieldForm("leads");
   return (
     <Edit saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <FieldFormBody module={module} fields={fields} isLoading={isLoading} />
+        <FieldFormBody {...bodyProps} />
       </Form>
     </Edit>
   );

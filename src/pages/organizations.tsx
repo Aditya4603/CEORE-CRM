@@ -48,22 +48,22 @@ export const OrganizationList = () => (
 
 // Create / Edit: fields come from Settings → Modules and Fields (crm_fields).
 export const OrganizationCreate = () => {
-  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("organizations");
+  const { formProps, saveButtonProps, bodyProps } = useFieldForm("organizations");
   return (
     <Create title="New company" saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <FieldFormBody module={module} fields={fields} isLoading={isLoading} isCreate />
+        <FieldFormBody {...bodyProps} isCreate />
       </Form>
     </Create>
   );
 };
 
 export const OrganizationEdit = () => {
-  const { formProps, saveButtonProps, module, fields, isLoading } = useFieldForm("organizations");
+  const { formProps, saveButtonProps, bodyProps } = useFieldForm("organizations");
   return (
     <Edit saveButtonProps={saveButtonProps}>
       <Form {...formProps} layout="vertical" className="crm-form">
-        <FieldFormBody module={module} fields={fields} isLoading={isLoading} />
+        <FieldFormBody {...bodyProps} />
       </Form>
     </Edit>
   );

@@ -49,7 +49,7 @@ export const ModuleList = ({
 }) => {
   const stateKey = `crm.${moduleApi}.view`;
   const me = useIdentity();
-  const { fields: formFields, isLoading: fieldsLoading } = useModuleFields(moduleApi);
+  const { fields: formFields, isLoading: fieldsLoading } = useModuleFields(moduleApi, { everyField: true });
   const fields = useMemo(() => [...formFields, ...timeFields()], [formFields]);
   const members = useMembers();
   const [st, setSt] = useState<Saved>(() => {
@@ -103,6 +103,8 @@ export const ModuleList = ({
 
   const keys = new Set(baseKeys);
   const extraFields = st.columns.map((a) => fields.find((f) => f.api_name === a)).filter(Boolean) as FieldDef[];
+  // Columns of fields that were deleted since they were picked are dropped.
+  const liveColumns = fieldsLoading ? st.columns : extraFields.map((f) => f.api_name);
   const sortProps = (field?: string) =>
     field ? { dataIndex: field, sorter: true, sortOrder: getDefaultSortOrder(field, sorters) } : {};
   const isBoard = !!board && st.layout === "kanban";
@@ -112,7 +114,7 @@ export const ModuleList = ({
       <Space direction="vertical" style={{ width: "100%", marginBottom: 12 }} size={10}>
         <Space wrap style={{ justifyContent: "space-between", width: "100%" }}>
           <ViewBar moduleApi={moduleApi} builtIns={builtIns} viewId={st.viewId} userId={me?.userId}
-            current={{ conds: st.conds, sorters, columns: st.columns, layout: st.layout }} onSelect={selectView} />
+            current={{ conds: st.conds, sorters, columns: liveColumns, layout: st.layout }} onSelect={selectView} />
           {board ? (
             <Segmented
               value={st.layout}
@@ -130,7 +132,7 @@ export const ModuleList = ({
           <FilterButton count={st.conds.length} onClick={() => setFilterOpen(true)} />
           {!isBoard ? (
             <Select mode="multiple" allowClear maxTagCount={2} placeholder="More columns" style={{ minWidth: 240 }}
-              value={st.columns} onChange={(columns) => update({ columns })} optionFilterProp="label"
+              value={liveColumns} onChange={(columns) => update({ columns })} optionFilterProp="label"
               options={fields.filter((f) => !keys.has(f.api_name)).map((f) => ({ label: f.label, value: f.api_name }))} />
           ) : null}
         </Space>
