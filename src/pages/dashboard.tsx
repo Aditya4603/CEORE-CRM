@@ -206,7 +206,7 @@ export const Dashboard = () => {
     .slice(0, 5);
 
   return (
-    <div style={{ padding: 24 }}>
+    <div>
       <PendingInvites />
       <div className="crm-welcome">
         <span className="crm-eyebrow">

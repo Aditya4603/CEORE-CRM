@@ -2,6 +2,7 @@ import { Refine, Authenticated } from "@refinedev/core";
 import { liveProvider } from "@refinedev/supabase";
 import {
   ThemedLayout,
+  ThemedSider,
   ThemedTitle,
   ErrorComponent,
   useNotificationProvider,
@@ -98,6 +99,11 @@ const CoreTitle = (props: any) => (
   <ThemedTitle {...props} icon={<CrmMark />} text="CEORE-CRM" />
 );
 
+// Menu without Logout: that lives in the profile menu (top right).
+const CoreSider = (props: any) => (
+  <ThemedSider {...props} render={({ items }) => <>{items}</>} />
+);
+
 const resource = (name: string, path: string, label: string, icon: React.ReactNode) => ({
   name,
   list: `/${path}`,
@@ -144,7 +150,7 @@ function App() {
                     key="authenticated"
                     fallback={<CatchAllNavigate to="/login" />}
                   >
-                    <ThemedLayout Title={CoreTitle} Header={Header}>
+                    <ThemedLayout Title={CoreTitle} Header={Header} Sider={CoreSider}>
                       <ErrorBoundary>
                         <Outlet />
                       </ErrorBoundary>

@@ -3,7 +3,7 @@
 // columns, optional board layout. The current state is remembered per browser.
 import { useTable, getDefaultSortOrder, EditButton, ShowButton, DeleteButton } from "@refinedev/antd";
 import type { CrudFilter, CrudSort } from "@refinedev/core";
-import { Table, Space, Input, Select, Segmented, Alert, Button, Empty } from "antd";
+import { Table, Space, Input, Select, Segmented, Alert, Button, Empty, Grid } from "antd";
 import { AppstoreOutlined, UnorderedListOutlined, PlusOutlined } from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
@@ -122,6 +122,7 @@ export const ModuleList = ({
 
   // Is anything narrowing the list? Then say so, with a one-click way back.
   const navigate = useNavigate();
+  const isPhone = Grid.useBreakpoint().md === false;
   const [searchKey, setSearchKey] = useState(0);
   const narrowed = st.viewId !== "all" || st.conds.length > 0 || !!st.search.trim();
   const viewName = builtIns.find((v) => v.id === st.viewId)?.name ?? "a saved view";
@@ -150,10 +151,10 @@ export const ModuleList = ({
     <>
       <Space direction="vertical" style={{ width: "100%", marginBottom: 12 }} size={10}>
         {/* One toolbar row: view · search · filter · columns … export · layout (wraps on small screens) */}
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        <div className="crm-list-toolbar" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
           <ViewBar moduleApi={moduleApi} builtIns={builtIns} viewId={st.viewId} userId={me?.userId}
             current={{ conds: st.conds, sorters, columns: liveColumns, layout: st.layout }} onSelect={selectView} />
-          <Input.Search key={searchKey} allowClear placeholder={searchPlaceholder} style={{ width: 230 }}
+          <Input.Search key={searchKey} allowClear placeholder={searchPlaceholder} style={{ width: isPhone ? "100%" : 230 }}
             defaultValue={st.search} onSearch={(q) => update({ search: q })} />
           <FilterButton count={st.conds.length} onClick={() => setFilterOpen(true)} />
           {!isBoard ? (
@@ -161,7 +162,7 @@ export const ModuleList = ({
               value={liveColumns} onChange={(columns) => update({ columns })} optionFilterProp="label"
               options={fields.filter((f) => !keys.has(f.api_name)).map((f) => ({ label: f.label, value: f.api_name }))} />
           ) : null}
-          <div style={{ flex: 1 }} />
+          {isPhone ? null : <div style={{ flex: 1 }} />}
           <ExportButton resource={resource} plural={plural} filters={filters} sorters={sorters} fields={fields} members={members} />
           {board ? (
             <Segmented
@@ -208,6 +209,13 @@ export const ModuleList = ({
           {...(tableProps as any)}
           rowKey="id"
           locale={{ emptyText }}
+          // Phones have no room for the action buttons: tap a row to open it.
+          onRow={(r: any) => isPhone ? {
+            onClick: (e: React.MouseEvent) => {
+              if ((e.target as HTMLElement).closest("a, button, input, .ant-table-selection-column")) return;
+              navigate(createPath.replace(/create$/, `show/${r.id}`));
+            },
+          } : {}}
           rowSelection={{
             selectedRowKeys: selected,
             preserveSelectedRowKeys: true,
@@ -236,6 +244,7 @@ export const ModuleList = ({
             title=""
             dataIndex="actions"
             width={120}
+            responsive={["md"]}
             render={(_, record: any) => (
               <Space>
                 <ShowButton hideText size="small" recordItemId={record.id} />

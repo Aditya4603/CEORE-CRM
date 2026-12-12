@@ -113,7 +113,9 @@ export const SettingsHome = () => {
     .sort((a, b) => MODULE_ORDER.indexOf(a.api_name) - MODULE_ORDER.indexOf(b.api_name));
   return (
     <AdminOnly>
-      <Card>
+      <Title level={3} style={{ marginBottom: 2 }}>Settings</Title>
+      <Text type="secondary">Set up the CRM for your company</Text>
+      <Card style={{ marginTop: 16 }}>
         <Title level={4} style={{ marginTop: 0 }}><SettingOutlined /> Modules and Fields</Title>
         <Text type="secondary">Choose a module to change its form: add your own fields, sections and required fields.</Text>
         {query.isLoading ? <Spin style={{ display: "block", margin: 40 }} /> : (

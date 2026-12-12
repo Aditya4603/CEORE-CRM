@@ -16,6 +16,7 @@ import {
   Descriptions,
   Empty,
   Form,
+  Grid,
   Input,
   InputNumber,
   Row,
@@ -429,6 +430,10 @@ function bySection(module: any, fields: FieldDef[]) {
     .filter((s) => s.col1.length + s.col2.length > 0);
 }
 
+// One column on phones: read the two columns row by row (left, right, left…).
+const rowOrder = (a: FieldDef[], b: FieldDef[]) =>
+  Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter(Boolean);
+
 // ---- Form body (put inside <Form>) -----------------------------------------
 export const FieldFormBody = ({
   module,
@@ -456,6 +461,7 @@ export const FieldFormBody = ({
   const me = useIdentity();
   const hasOrgField = fields.some((f) => f.api_name === "organization_id");
   const hasStageField = fields.some((f) => f.field_type === "stage");
+  const isPhone = Grid.useBreakpoint().md === false;
 
   // New records: owner = me, required picklists start on their first option.
   useEffect(() => {
@@ -489,7 +495,7 @@ export const FieldFormBody = ({
           </Form.Item>
         </Card>
       ) : null}
-      {bySection(module, fields).map((s) => (
+      {bySection(module, fields).map((s) => (isPhone ? { ...s, col1: rowOrder(s.col1, s.col2), col2: [] } : s)).map((s) => (
         <Card key={s.name} size="small" title={s.name} style={{ marginBottom: 16 }}>
           <Row gutter={24}>
             <Col xs={24} md={s.col2.length ? 12 : 24}>

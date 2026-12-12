@@ -1,4 +1,4 @@
-import { Layout, Dropdown, Button, Space, Typography, Badge, Popover, Empty } from "antd";
+import { Layout, Dropdown, Button, Space, Typography, Badge, Popover, Empty, Grid } from "antd";
 import {
   PlusOutlined,
   DownOutlined,
@@ -9,7 +9,9 @@ import {
   FunnelPlotOutlined,
   LogoutOutlined,
   BellOutlined,
+  MenuOutlined,
 } from "@ant-design/icons";
+import { useThemedLayoutContext } from "@refinedev/antd";
 import { useGetIdentity, useList, useLogout } from "@refinedev/core";
 import { useNavigate } from "react-router";
 import { useState } from "react";
@@ -41,7 +43,7 @@ const NotificationBell = ({ userId }: { userId?: string }) => {
     navigate(path);
   };
   const content = (
-    <div style={{ width: 300 }}>
+    <div style={{ width: "min(300px, calc(100vw - 145px))" }}>
       {query.isLoading ? (
         <Text type="secondary">Loading…</Text>
       ) : items.length === 0 ? (
@@ -82,6 +84,8 @@ const NotificationBell = ({ userId }: { userId?: string }) => {
 export const Header = () => {
   const navigate = useNavigate();
   const { mutate: logout } = useLogout();
+  const { setMobileSiderOpen } = useThemedLayoutContext();
+  const menuInDrawer = Grid.useBreakpoint().lg === false; // same rule as the sidebar
   const { data: identity } = useGetIdentity<{ id?: string; name?: string; email?: string }>();
 
   const newItems = [
@@ -96,6 +100,7 @@ export const Header = () => {
 
   return (
     <Layout.Header
+      className="crm-header"
       style={{
         position: "sticky",
         top: 0,
@@ -109,6 +114,10 @@ export const Header = () => {
         gap: 16,
       }}
     >
+      {menuInDrawer ? (
+        <Button type="text" aria-label="Open menu" icon={<MenuOutlined />} onClick={() => setMobileSiderOpen(true)} />
+      ) : null}
+
       {/* Global search — grows to fill the left side */}
       <div style={{ flex: 1, display: "flex", minWidth: 0 }}>
         <GlobalSearch />
@@ -124,8 +133,8 @@ export const Header = () => {
           },
         }}
       >
-        <Button type="primary" icon={<PlusOutlined />}>
-          <Space size={6}>
+        <Button type="primary" icon={<PlusOutlined />} aria-label="New" className="crm-header-new">
+          <Space size={6} className="crm-hide-phone">
             New
             <DownOutlined style={{ fontSize: 10 }} />
           </Space>
@@ -134,7 +143,7 @@ export const Header = () => {
 
       <NotificationBell userId={identity?.id} />
 
-      <div style={{ width: 1, height: 28, background: "#eef0f6" }} />
+      <div className="crm-hide-phone" style={{ width: 1, height: 28, background: "#eef0f6" }} />
 
       <Dropdown
         trigger={["click"]}
@@ -172,7 +181,7 @@ export const Header = () => {
               CEORE CRM
             </Text>
           </div>
-          <DownOutlined style={{ fontSize: 10, color: "#9aa0ad" }} />
+          <DownOutlined className="crm-hide-phone" style={{ fontSize: 10, color: "#9aa0ad" }} />
         </Space>
       </Dropdown>
     </Layout.Header>

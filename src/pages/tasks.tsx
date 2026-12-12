@@ -184,10 +184,10 @@ export const Tasks = () => {
       </Row>
 
       <Card styles={{ body: { paddingTop: 12 } }}>
+        <div style={{ overflowX: "auto", marginBottom: 12 }}>
         <Segmented
           value={view}
           onChange={(v) => setView(v as any)}
-          style={{ marginBottom: 12 }}
           options={[
             { label: `Open (${openCount})`, value: "open", icon: <InboxOutlined /> },
             { label: `Overdue (${counts.overdue})`, value: "overdue" },
@@ -197,10 +197,12 @@ export const Tasks = () => {
             { label: `Completed (${counts.completed})`, value: "completed" },
           ]}
         />
+        </div>
         <Table
           dataSource={filtered}
           rowKey="id"
           loading={query?.isLoading}
+          scroll={{ x: "max-content" }}
           pagination={{ pageSize: 12, hideOnSinglePage: true }}
           locale={{
             emptyText: (

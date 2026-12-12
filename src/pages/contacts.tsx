@@ -15,7 +15,7 @@ import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldFo
 import { NameCell, StatusPill } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
 import { RelatedActivities } from "../components/related";
-import { ModuleList, fieldOptions } from "../components/moduleList";
+import { ModuleList } from "../components/moduleList";
 
 export const ContactList = () => (
   <List title="Contacts">
@@ -28,14 +28,12 @@ export const ContactList = () => (
       searchFields={["first_name", "last_name", "email", "phone", "mobile", "title"]}
       searchPlaceholder="Search name, email, phone, title"
       defaultSort={[{ field: "created_at", order: "desc" }]}
-      baseKeys={["first_name", "last_name", "title", "email", "phone", "status"]}
-      baseColumns={(fields) => [
+      baseKeys={["first_name", "last_name", "title", "email", "phone"]}
+      baseColumns={() => [
         { title: "Name", sortField: "last_name", render: (r) => <NameCell name={contactName(r)} subtitle={r.title} /> },
         { title: "Title", sortField: "title", responsive: ["lg"], render: (r) => r.title || "—" },
         { title: "Email", sortField: "email", render: (r) => (r.email ? <EmailField value={r.email} /> : "—") },
         { title: "Phone", sortField: "phone", render: (r) => r.phone || "—" },
-        { title: "Status", sortField: "status",
-          render: (r) => <StatusPill value={r.status} options={fieldOptions(fields, "status", CONTACT_STATUS)} /> },
       ]}
     />
   </List>
