@@ -64,7 +64,7 @@ const NotificationBell = ({ userId }: { userId?: string }) => {
         </div>
       )}
       <div style={{ textAlign: "right", marginTop: 8 }}>
-        <a onClick={() => go("/tasks")}>Open Tasks →</a>
+        <a onClick={() => go("/activities")}>All activities →</a>
       </div>
     </div>
   );

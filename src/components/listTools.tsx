@@ -340,7 +340,7 @@ export const ViewBar = ({
 
   return (
     <Space wrap>
-      <Select style={{ minWidth: 220 }} value={viewId} options={options} onChange={pick} loading={query.isLoading}
+      <Select style={{ minWidth: 190 }} value={viewId} options={options} onChange={pick} loading={query.isLoading}
         notFoundContent={<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />} />
       <Button icon={<SaveOutlined />} onClick={() => setSaving(true)}>Save view</Button>
       {ownSelected ? (

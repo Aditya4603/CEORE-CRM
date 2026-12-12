@@ -14,11 +14,10 @@ import {
   FundOutlined,
   CarryOutOutlined,
   FunnelPlotOutlined,
-  CheckSquareOutlined,
   SettingOutlined,
 } from "@ant-design/icons";
 import { ConfigProvider, App as AntdApp } from "antd";
-import { BrowserRouter, Routes, Route, Outlet } from "react-router";
+import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router";
 import routerBindings, {
   NavigateToResource,
   CatchAllNavigate,
@@ -53,7 +52,6 @@ import {
   LeadImport,
   LeadWebhook,
   Tasks,
-  ActivityList,
   ActivityCreate,
   ActivityEdit,
   ActivityShow,
@@ -130,11 +128,6 @@ function App() {
               resource("crm_organizations", "organizations", "Companies", <TeamOutlined />),
               resource("crm_contacts", "contacts", "Contacts", <ContactsOutlined />),
               resource("crm_deals", "deals", "Deals", <FundOutlined />),
-              {
-                name: "tasks",
-                list: "/tasks",
-                meta: { label: "Tasks", icon: <CheckSquareOutlined /> },
-              },
               resource("crm_activities", "activities", "Activities", <CarryOutOutlined />),
               {
                 name: "settings",
@@ -170,7 +163,7 @@ function App() {
                   <Route path="show/:id" element={<LeadShow />} />
                 </Route>
 
-                <Route path="/tasks" element={<Tasks />} />
+                <Route path="/tasks" element={<Navigate to="/activities" replace />} />
 
                 <Route path="/organizations">
                   <Route index element={<OrganizationList />} />
@@ -194,7 +187,7 @@ function App() {
                 </Route>
 
                 <Route path="/activities">
-                  <Route index element={<ActivityList />} />
+                  <Route index element={<Tasks />} />
                   <Route path="create" element={<ActivityCreate />} />
                   <Route path="edit/:id" element={<ActivityEdit />} />
                   <Route path="show/:id" element={<ActivityShow />} />

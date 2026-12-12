@@ -15,6 +15,7 @@ import {
   Descriptions,
   Card,
   App,
+  Dropdown,
 } from "antd";
 import {
   ThunderboltOutlined,
@@ -24,6 +25,7 @@ import {
   ShopOutlined,
   UploadOutlined,
   ApiOutlined,
+  EllipsisOutlined,
 } from "@ant-design/icons";
 import { useState } from "react";
 import dayjs from "dayjs";
@@ -49,8 +51,18 @@ export const LeadList = () => {
       title="Leads"
       headerButtons={({ defaultButtons }) => (
         <>
-          <Button icon={<ApiOutlined />} onClick={() => navigate("/leads/webhook")}>Webhook</Button>
-          <Button icon={<UploadOutlined />} onClick={() => navigate("/leads/import")}>Import</Button>
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: [
+                { key: "import", icon: <UploadOutlined />, label: "Import leads (Zoho, Excel, CSV)" },
+                { key: "webhook", icon: <ApiOutlined />, label: "Connect a lead source (webhook, Zapier)" },
+              ],
+              onClick: ({ key }) => navigate(key === "import" ? "/leads/import" : "/leads/webhook"),
+            }}
+          >
+            <Button icon={<EllipsisOutlined />}>More</Button>
+          </Dropdown>
           {defaultButtons}
         </>
       )}

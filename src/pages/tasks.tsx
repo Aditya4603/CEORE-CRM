@@ -3,6 +3,7 @@
 // plus Completed, with counts, and a one-click done/reopen toggle.
 import { useMemo, useState } from "react";
 import { useList, useUpdate } from "@refinedev/core";
+import { EditButton, DeleteButton } from "@refinedev/antd";
 import { Link } from "react-router";
 import {
   Card,
@@ -144,10 +145,17 @@ export const Tasks = () => {
 
   return (
     <div>
-      <Title level={3} style={{ marginBottom: 2 }}>
-        Tasks
-      </Title>
-      <Text type="secondary">Everything on your plate, sorted by deadline</Text>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <Title level={3} style={{ marginBottom: 2 }}>
+            Activities
+          </Title>
+          <Text type="secondary">Your calls, meetings and tasks, sorted by deadline</Text>
+        </div>
+        <Link to="/activities/create">
+          <Button type="primary" icon={<PlusOutlined />}>New activity</Button>
+        </Link>
+      </div>
 
       <Row gutter={[16, 16]} style={{ marginTop: 16, marginBottom: 8 }}>
         {STAT_CARDS.map((s) => (
@@ -196,9 +204,9 @@ export const Tasks = () => {
           pagination={{ pageSize: 12, hideOnSinglePage: true }}
           locale={{
             emptyText: (
-              <Empty description={view === "open" && !tasks.length ? "No tasks yet. Add calls, meetings and follow-ups so nothing slips." : "Nothing here"}>
+              <Empty description={view === "open" && !tasks.length ? "No activities yet. Add calls, meetings and follow-ups so nothing slips." : "Nothing here"}>
                 {view === "open" && !tasks.length ? (
-                  <Link to="/activities/create"><Button type="primary" icon={<PlusOutlined />}>Add a task</Button></Link>
+                  <Link to="/activities/create"><Button type="primary" icon={<PlusOutlined />}>Add an activity</Button></Link>
                 ) : null}
               </Empty>
             ),
@@ -235,6 +243,17 @@ export const Tasks = () => {
           />
           <Table.Column title="Related to" responsive={["md"]} render={(_, r: any) => relatedCell(r)} />
           <Table.Column title="Due" dataIndex="due_date" render={(_, r: any) => dueCell(r)} />
+          <Table.Column
+            title=""
+            width={90}
+            render={(_, r: any) => (
+              <Space>
+                <EditButton hideText size="small" resource="crm_activities" recordItemId={r.id} />
+                <DeleteButton hideText size="small" resource="crm_activities" recordItemId={r.id}
+                  onSuccess={() => query.refetch()} />
+              </Space>
+            )}
+          />
         </Table>
       </Card>
     </div>

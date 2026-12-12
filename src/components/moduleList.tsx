@@ -149,9 +149,20 @@ export const ModuleList = ({
   return (
     <>
       <Space direction="vertical" style={{ width: "100%", marginBottom: 12 }} size={10}>
-        <Space wrap style={{ justifyContent: "space-between", width: "100%" }}>
+        {/* One toolbar row: view · search · filter · columns … export · layout (wraps on small screens) */}
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
           <ViewBar moduleApi={moduleApi} builtIns={builtIns} viewId={st.viewId} userId={me?.userId}
             current={{ conds: st.conds, sorters, columns: liveColumns, layout: st.layout }} onSelect={selectView} />
+          <Input.Search key={searchKey} allowClear placeholder={searchPlaceholder} style={{ width: 230 }}
+            defaultValue={st.search} onSearch={(q) => update({ search: q })} />
+          <FilterButton count={st.conds.length} onClick={() => setFilterOpen(true)} />
+          {!isBoard ? (
+            <Select mode="multiple" allowClear maxTagCount={1} placeholder="More columns" style={{ minWidth: 150, maxWidth: 260 }}
+              value={liveColumns} onChange={(columns) => update({ columns })} optionFilterProp="label"
+              options={fields.filter((f) => !keys.has(f.api_name)).map((f) => ({ label: f.label, value: f.api_name }))} />
+          ) : null}
+          <div style={{ flex: 1 }} />
+          <ExportButton resource={resource} plural={plural} filters={filters} sorters={sorters} fields={fields} members={members} />
           {board ? (
             <Segmented
               value={st.layout}
@@ -162,18 +173,7 @@ export const ModuleList = ({
               ]}
             />
           ) : null}
-        </Space>
-        <Space wrap>
-          <Input.Search key={searchKey} allowClear placeholder={searchPlaceholder} style={{ width: 300 }}
-            defaultValue={st.search} onSearch={(q) => update({ search: q })} />
-          <FilterButton count={st.conds.length} onClick={() => setFilterOpen(true)} />
-          {!isBoard ? (
-            <Select mode="multiple" allowClear maxTagCount={2} placeholder="More columns" style={{ minWidth: 240 }}
-              value={liveColumns} onChange={(columns) => update({ columns })} optionFilterProp="label"
-              options={fields.filter((f) => !keys.has(f.api_name)).map((f) => ({ label: f.label, value: f.api_name }))} />
-          ) : null}
-          <ExportButton resource={resource} plural={plural} filters={filters} sorters={sorters} fields={fields} members={members} />
-        </Space>
+        </div>
         <FilterChips conds={st.conds} fields={fields} members={members} onChange={(conds) => update({ conds })} />
         {narrowed ? (
           <Alert

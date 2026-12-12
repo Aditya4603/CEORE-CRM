@@ -12,18 +12,41 @@ const PAGE = 20;
 
 type Group = { label: string; value: string };
 
+// Exact column total of a money field. Read in pages of 1,000 (values only); the
+// total is shown only when it's exact and every record has the same currency.
+const SUM_PAGE = 1000;
+const ColumnSum = ({ resource, filters, sum }: { resource: string; filters: CrudFilter[]; sum: SumSpec }) => {
+  const { result } = useList({
+    resource,
+    filters,
+    pagination: { currentPage: 1, pageSize: SUM_PAGE },
+    meta: { select: `${sum.field},${sum.currencyField}` },
+  });
+  const rows = (result?.data as any[]) || [];
+  const total = result?.total ?? 0;
+  if (!result || total === 0 || total > rows.length) return null; // unknown or partial → show nothing
+  const currencies = new Set(rows.map((r) => r[sum.currencyField] || "INR"));
+  if (currencies.size > 1) return null;
+  const value = rows.reduce((s, r) => s + Number(r[sum.field] || 0), 0);
+  return <Text type="secondary" style={{ fontSize: 12 }}>{sum.format(value, [...currencies][0])}</Text>;
+};
+
+type SumSpec = { field: string; currencyField: string; format: (v: number, currency: string) => string };
+
 const Column = ({
-  resource, field, group, filters, sorters, renderCard, onOpen, dragId, setDragId, onDropTo,
+  resource, field, group, filters, sorters, renderCard, onOpen, dragId, setDragId, onDropTo, sum,
 }: {
   resource: string; field: string; group: Group; filters: CrudFilter[]; sorters: CrudSort[];
   renderCard: (r: any) => React.ReactNode; onOpen: (r: any) => void;
   dragId: string | null; setDragId: (id: string | null) => void; onDropTo: (value: string) => void;
+  sum?: SumSpec;
 }) => {
   const [size, setSize] = useState(PAGE);
   const [over, setOver] = useState(false);
+  const colFilters: CrudFilter[] = [...filters, { field, operator: "eq", value: group.value }];
   const { result, query } = useList({
     resource,
-    filters: [...filters, { field, operator: "eq", value: group.value }],
+    filters: colFilters,
     sorters,
     pagination: { currentPage: 1, pageSize: size },
   });
@@ -36,13 +59,16 @@ const Column = ({
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); onDropTo(group.value); }}
       style={{
-        flex: "0 0 280px", width: 280, background: over ? "#eef2ff" : "#f4f6fb",
+        flex: "1 0 168px", minWidth: 168, maxWidth: 320, background: over ? "#eef2ff" : "#f4f6fb",
         border: over ? "1.5px dashed #3758f9" : "1px solid #eef0f6", borderRadius: 14, padding: 10, minHeight: 140,
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 6px 10px" }}>
-        <Text strong>{group.label}</Text>
-        <Text type="secondary">{query.isLoading ? "…" : total.toLocaleString("en-IN")}</Text>
+      <div style={{ padding: "4px 6px 10px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
+          <Text strong ellipsis={{ tooltip: group.label }}>{group.label}</Text>
+          <Text type="secondary">{query.isLoading ? "…" : total.toLocaleString("en-IN")}</Text>
+        </div>
+        {sum && total > 0 && total <= SUM_PAGE ? <ColumnSum resource={resource} filters={colFilters} sum={sum} /> : null}
       </div>
       {query.isLoading ? (
         <Spin style={{ display: "block", margin: "20px auto" }} />
@@ -70,10 +96,11 @@ const Column = ({
 };
 
 export const KanbanBoard = ({
-  resource, field, groups, filters, sorters, renderCard, onOpen,
+  resource, field, groups, filters, sorters, renderCard, onOpen, sum,
 }: {
   resource: string; field: string; groups: Group[]; filters: CrudFilter[]; sorters: CrudSort[];
   renderCard: (r: any) => React.ReactNode; onOpen: (r: any) => void;
+  sum?: SumSpec; // show each column's money total (e.g. deal value)
 }) => {
   const [dragId, setDragIdState] = useState<string | null>(null);
   // The ref is read on drop, so a fast drop never sees a stale (null) id.
@@ -95,10 +122,10 @@ export const KanbanBoard = ({
     );
   };
   return (
-    <div style={{ display: "flex", gap: 14, overflowX: "auto", padding: "4px 2px 12px", alignItems: "flex-start" }}>
+    <div style={{ display: "flex", gap: 10, overflowX: "auto", padding: "4px 2px 12px", alignItems: "flex-start" }}>
       {groups.map((g) => (
         <Column key={g.value} resource={resource} field={field} group={g} filters={filters} sorters={sorters}
-          renderCard={renderCard} onOpen={onOpen} dragId={dragId} setDragId={setDragId} onDropTo={moveTo} />
+          renderCard={renderCard} onOpen={onOpen} dragId={dragId} setDragId={setDragId} onDropTo={moveTo} sum={sum} />
       ))}
     </div>
   );

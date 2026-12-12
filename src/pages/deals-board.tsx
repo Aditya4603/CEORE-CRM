@@ -64,6 +64,7 @@ export const DealBoard = ({ filters = [], sorters = [] }: { filters?: CrudFilter
         filters={[...filters, { field: "pipeline_id", operator: "eq", value: pipeline.id }]}
         sorters={sorters}
         onOpen={(d) => navigate(`/deals/show/${d.id}`)}
+        sum={{ field: "value", currencyField: "currency", format: (v, c) => formatMoney(v, c) }}
         renderCard={(d) => (
           <>
             <div style={{ fontWeight: 600, color: "#101322", marginBottom: 6 }}>{d.name}</div>

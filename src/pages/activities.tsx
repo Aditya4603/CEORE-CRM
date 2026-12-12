@@ -1,21 +1,14 @@
 import {
-  List,
   Create,
   Edit,
   Show,
-  useTable,
   useForm,
   useSelect,
-  EditButton,
-  ShowButton,
-  DeleteButton,
   TextField,
   DateField,
 } from "@refinedev/antd";
 import { useShow } from "@refinedev/core";
 import {
-  Table,
-  Space,
   Form,
   Input,
   Row,
@@ -25,11 +18,7 @@ import {
   Switch,
   Tag,
   Descriptions,
-  Empty,
-  Button,
 } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
-import { Link } from "react-router";
 import dayjs from "dayjs";
 import {
   ACTIVITY_TYPES,
@@ -48,57 +37,6 @@ const useContactSelect = (defaultValue?: string) =>
   useSelect<{ id: string; first_name: string; last_name: string }>({ resource: "crm_contacts", optionLabel: (c) => contactName(c), optionValue: "id", defaultValue });
 const useDealSelect = (defaultValue?: string) =>
   useSelect<{ id: string; name: string }>({ resource: "crm_deals", optionLabel: "name", optionValue: "id", defaultValue });
-
-export const ActivityList = () => {
-  const { tableProps } = useTable({
-    sorters: { initial: [{ field: "due_date", order: "asc" }] },
-  });
-  return (
-    <List title="Activities">
-      <Table
-        {...(tableProps as any)}
-        rowKey="id"
-        locale={{
-          emptyText: (
-            <Empty description="No activities yet. Log calls, meetings and follow-ups here.">
-              <Link to="/activities/create"><Button type="primary" icon={<PlusOutlined />}>Add an activity</Button></Link>
-            </Empty>
-          ),
-        }}
-      >
-        <Table.Column
-          dataIndex="type"
-          title="Type"
-          render={(v: string) => <Tag>{labelFor(ACTIVITY_TYPES, v)}</Tag>}
-        />
-        <Table.Column dataIndex="subject" title="Subject" render={(v) => v || "—"} />
-        <Table.Column
-          dataIndex="due_date"
-          title="Due"
-          render={(v: string) => (v ? <DateField value={v} format="DD MMM YYYY HH:mm" /> : "—")}
-        />
-        <Table.Column
-          dataIndex="done"
-          title="Done"
-          render={(v: boolean) =>
-            v ? <Tag color="green">Done</Tag> : <Tag color="default">Open</Tag>
-          }
-        />
-        <Table.Column
-          title="Actions"
-          dataIndex="actions"
-          render={(_, record: any) => (
-            <Space>
-              <ShowButton hideText size="small" recordItemId={record.id} />
-              <EditButton hideText size="small" recordItemId={record.id} />
-              <DeleteButton hideText size="small" recordItemId={record.id} />
-            </Space>
-          )}
-        />
-      </Table>
-    </List>
-  );
-};
 
 const ActivityFields = ({
   orgSelectProps,
