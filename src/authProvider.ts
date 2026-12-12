@@ -75,7 +75,9 @@ export const authProvider: AuthProvider = {
     };
   },
   logout: async () => {
-    const { error } = await supabaseClient.auth.signOut();
+    // "local" = this device only. The default signs the user out on every device,
+    // and in both the CRM and Tasks, because they share one login.
+    const { error } = await supabaseClient.auth.signOut({ scope: "local" });
     clearAccountContext();
     if (error) {
       return { success: false, error };
