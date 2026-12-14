@@ -27,3 +27,4 @@ export {
 } from "./activities";
 export { AuditLog } from "./auditLog";
 export { UsersSettings } from "./users";
+export { WebForms, WebFormEditor } from "./webForms";

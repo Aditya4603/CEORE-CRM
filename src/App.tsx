@@ -61,6 +61,8 @@ import {
   PipelinesSettings,
   AuditLog,
   UsersSettings,
+  WebForms,
+  WebFormEditor,
 } from "./pages";
 
 // CRM brand mark — two people + a growth arrow (relationships + growth),
@@ -205,6 +207,8 @@ function App() {
                   <Route path="pipelines" element={<PipelinesSettings />} />
                   <Route path="audit-log" element={<AuditLog />} />
                   <Route path="users" element={<UsersSettings />} />
+                  <Route path="forms" element={<WebForms />} />
+                  <Route path="forms/:id" element={<WebFormEditor />} />
                 </Route>
 
                 <Route path="*" element={<ErrorComponent />} />

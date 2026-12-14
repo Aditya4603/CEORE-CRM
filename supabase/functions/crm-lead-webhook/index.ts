@@ -35,6 +35,37 @@ function flatten(input: Record<string, unknown>) {
   return out;
 }
 
+// Shopify "Customer creation" / "Order creation" webhooks. Their own field names
+// clash with lead fields (customer "state" = enabled/disabled), so map by hand.
+// One lead per customer: a second order does not create a second lead.
+// deno-lint-ignore no-explicit-any
+function fromShopify(b: any): Record<string, unknown> | null {
+  const isOrder = Array.isArray(b.line_items) && "order_number" in b;
+  const isCustomer = String(b.admin_graphql_api_id ?? "").startsWith("gid://shopify/Customer/");
+  if (!isOrder && !isCustomer) return null;
+  const c = (isOrder ? b.customer : b) ?? {};
+  const a = (isOrder ? b.shipping_address ?? b.billing_address : b.default_address) ?? {};
+  // deno-lint-ignore no-explicit-any
+  const items = isOrder ? b.line_items.map((i: any) => `${i.title} x ${i.quantity}`).join(", ") : "";
+  return {
+    external_id: c.id ? `shopify-${c.id}` : `shopify-order-${b.id}`,
+    first_name: c.first_name ?? a.first_name,
+    last_name: c.last_name ?? a.last_name,
+    email: c.email ?? b.email,
+    mobile: c.phone ?? a.phone ?? b.phone,
+    company_name: a.company,
+    street: [a.address1, a.address2].filter(Boolean).join(", "),
+    city: a.city,
+    state: a.province,
+    zip_code: a.zip,
+    country: a.country,
+    source: "Shopify",
+    est_value: isOrder ? b.total_price : null,
+    currency: b.currency,
+    notes: [isOrder ? `Shopify order #${b.order_number}: ${items}` : "", b.note].filter(Boolean).join("\n"),
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST" && req.method !== "GET") return reply(405, { ok: false, error: "Use POST" });
@@ -53,7 +84,7 @@ Deno.serve(async (req) => {
       if (type.includes("application/json") || /^\s*[{[]/.test(raw)) {
         const body = raw ? JSON.parse(raw) : {};
         const obj = Array.isArray(body) ? body[0] ?? {} : body;
-        fields = { ...fields, ...(obj as Record<string, unknown>) };
+        fields = { ...fields, ...(fromShopify(obj) ?? (obj as Record<string, unknown>)) };
       } else if (type.includes("multipart/form-data")) {
         const fd = await new Request(req.url, { method: "POST", headers: req.headers, body: raw }).formData();
         for (const [k, v] of fd) if (typeof v === "string") fields[k] = v;

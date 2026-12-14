@@ -36,6 +36,7 @@ import {
   FieldNumberOutlined,
   FieldTimeOutlined,
   FontSizeOutlined,
+  FormOutlined,
   HistoryOutlined,
   HolderOutlined,
   LinkOutlined,
@@ -134,6 +135,18 @@ export const SettingsHome = () => {
           <Card hoverable size="small" onClick={() => navigate("/settings/pipelines")}>
             <Text strong>Pipelines and stages</Text>
             <div><Text type="secondary" style={{ fontSize: 12 }}>Manage →</Text></div>
+          </Card>
+        </div>
+        <Title level={4} style={{ marginTop: 28 }}><FormOutlined /> Lead capture</Title>
+        <Text type="secondary">Bring leads in from your website, Shopify, IndiaMart, Facebook Ads and other apps.</Text>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
+          <Card hoverable size="small" onClick={() => navigate("/settings/forms")}>
+            <Text strong>Web forms</Text>
+            <div><Text type="secondary" style={{ fontSize: 12 }}>Build a form →</Text></div>
+          </Card>
+          <Card hoverable size="small" onClick={() => navigate("/leads/webhook")}>
+            <Text strong>Lead webhook</Text>
+            <div><Text type="secondary" style={{ fontSize: 12 }}>Connect an app →</Text></div>
           </Card>
         </div>
         <Title level={4} style={{ marginTop: 28 }}><HistoryOutlined /> Security</Title>

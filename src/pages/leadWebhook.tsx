@@ -1,7 +1,7 @@
 // Lead webhook settings: one secret link per company. Anything that POSTs to
 // it (website form, IndiaMart, Facebook Ads, Zapier) creates a lead.
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Alert, App, Button, Card, Descriptions, Popconfirm, Space, Typography } from "antd";
 import dayjs from "dayjs";
 import { supabaseClient } from "../supabaseClient";
@@ -35,6 +35,25 @@ export const LeadWebhook = () => {
     setBusy(false);
     if (error) message.error(error.message);
     else { message.success("New webhook link created"); load(); }
+  };
+
+  // Posts to the real link, exactly like an outside app would.
+  const sendTest = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Test Lead", email: "test@example.com", mobile: "9999999999", message: "Sent from the webhook page. You can delete this lead." }),
+      });
+      const body = await res.json();
+      if (!body.ok) throw new Error(body.error);
+      message.success("It works! \"Test Lead\" is now in your Leads.");
+      load();
+    } catch (e) {
+      message.error(`The test failed: ${(e as Error).message}`);
+    }
+    setBusy(false);
   };
 
   const url = key ? BASE + key.token : "";
@@ -72,6 +91,8 @@ export const LeadWebhook = () => {
                 </Descriptions.Item>
                 <Descriptions.Item label="Created">{dayjs(key.created_at).format("DD MMM YYYY")}</Descriptions.Item>
               </Descriptions>
+              <Space wrap>
+              <Button type="primary" loading={busy} onClick={sendTest}>Send a test lead</Button>
               <Popconfirm
                 title="Create a new link?"
                 description="The current link stops working immediately. Update it everywhere you use it."
@@ -80,6 +101,7 @@ export const LeadWebhook = () => {
               >
                 <Button loading={busy}>Regenerate link</Button>
               </Popconfirm>
+              </Space>
             </>
           ) : (
             <Button type="primary" loading={busy} onClick={rotate}>
@@ -103,6 +125,18 @@ export const LeadWebhook = () => {
             </Typography.Paragraph>
             <Typography.Paragraph code copyable style={{ whiteSpace: "pre-wrap", marginBottom: 0 }}>
               {example}
+            </Typography.Paragraph>
+          </Card>
+
+          <Card size="small" title="Connect Shopify customers and orders">
+            <ol style={{ paddingLeft: 20, margin: 0 }}>
+              <li>In Shopify, open <b>Settings → Notifications → Webhooks</b> and click <b>Create webhook</b>.</li>
+              <li>Event: <b>Customer creation</b> or <b>Order creation</b>. Format: <b>JSON</b>.</li>
+              <li>URL: paste your webhook link above, then save.</li>
+            </ol>
+            <Typography.Paragraph type="secondary" style={{ margin: "8px 0 0" }}>
+              Each Shopify customer becomes one lead, even if they order again. For a contact form on your store,
+              use <Link to="/settings/forms">Web forms</Link> instead.
             </Typography.Paragraph>
           </Card>
 

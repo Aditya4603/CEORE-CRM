@@ -26,6 +26,7 @@ import {
   UploadOutlined,
   ApiOutlined,
   EllipsisOutlined,
+  FormOutlined,
 } from "@ant-design/icons";
 import { useState } from "react";
 import dayjs from "dayjs";
@@ -57,8 +58,9 @@ export const LeadList = () => {
               items: [
                 { key: "import", icon: <UploadOutlined />, label: "Import leads (Zoho, Excel, CSV)" },
                 { key: "webhook", icon: <ApiOutlined />, label: "Connect a lead source (webhook, Zapier)" },
+                { key: "forms", icon: <FormOutlined />, label: "Web forms (Shopify, website)" },
               ],
-              onClick: ({ key }) => navigate(key === "import" ? "/leads/import" : "/leads/webhook"),
+              onClick: ({ key }) => navigate(key === "forms" ? "/settings/forms" : `/leads/${key}`),
             }}
           >
             <Button icon={<EllipsisOutlined />}>More</Button>
