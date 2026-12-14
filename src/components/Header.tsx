@@ -177,8 +177,8 @@ export const Header = () => {
             <div style={{ fontWeight: 600, color: "#101322", fontSize: 13.5 }}>
               {displayName}
             </div>
-            <Text type="secondary" style={{ fontSize: 11.5 }}>
-              CEORE CRM
+            <Text type="secondary" ellipsis style={{ fontSize: 11.5, maxWidth: 190 }}>
+              {identity?.email || "CEORE CRM"}
             </Text>
           </div>
           <DownOutlined className="crm-hide-phone" style={{ fontSize: 10, color: "#9aa0ad" }} />

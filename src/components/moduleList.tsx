@@ -61,6 +61,9 @@ export const ModuleList = ({
     const base: Saved = { viewId: "all", conds: [], sorters: defaultSort, columns: [], layout: defaultLayout, search: "" };
     try {
       const s = JSON.parse(localStorage.getItem(stateKey) || "null");
+      // A built-in view whose filter was removed is just "All".
+      const filterViews = ["mine", "today", "week", ...extraViews.filter((v) => v.state.conds?.length).map((v) => v.id)];
+      if (s && !s.conds?.length && filterViews.includes(s.viewId)) s.viewId = "all";
       if (s) return { ...base, ...s };
       return { ...base, columns: JSON.parse(localStorage.getItem(`crm.${moduleApi}.columns`) || "[]") };
     } catch {
@@ -111,6 +114,10 @@ export const ModuleList = ({
     update(next);
     setSorters(next.sorters);
   };
+
+  // Once its filter is changed, a built-in view no longer is what its name says.
+  const changeConds = (conds: ViewState["conds"]) =>
+    update({ conds, ...(!conds.length || builtIns.some((v) => v.id === st.viewId) ? { viewId: "all" } : {}) });
 
   const keys = new Set(baseKeys);
   const extraFields = st.columns.map((a) => fields.find((f) => f.api_name === a)).filter(Boolean) as FieldDef[];
@@ -175,7 +182,7 @@ export const ModuleList = ({
             />
           ) : null}
         </div>
-        <FilterChips conds={st.conds} fields={fields} members={members} onChange={(conds) => update({ conds })} />
+        <FilterChips conds={st.conds} fields={fields} members={members} onChange={changeConds} />
         {narrowed ? (
           <Alert
             type="info"
@@ -192,7 +199,7 @@ export const ModuleList = ({
         ) : null}
       </Space>
       <FilterPanel title={`Filter ${plural.toLowerCase()} by`} open={filterOpen} onClose={() => setFilterOpen(false)}
-        fields={fields} members={members} conds={st.conds} onApply={(conds) => update({ conds })} />
+        fields={fields} members={members} conds={st.conds} onApply={changeConds} />
 
       {isBoard ? (
         board!(filters, sorters, formFields)
