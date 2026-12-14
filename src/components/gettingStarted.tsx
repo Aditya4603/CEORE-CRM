@@ -3,7 +3,7 @@
 // done (or when the admin dismisses it).
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Button, Card, Progress, Typography } from "antd";
+import { Button, Card, Progress, Tag, Typography } from "antd";
 import { CheckCircleFilled } from "@ant-design/icons";
 import { supabaseClient } from "../supabaseClient";
 import { useIdentity } from "../identity";
@@ -35,16 +35,17 @@ export const GettingStarted = () => {
       count("crm_users", a),
       count("crm_invites", a, (q) => q.eq("status", "pending")),
       count("crm_webhook_keys", a, (q) => q.is("revoked_at", null)),
+      count("crm_web_forms", a),
       count("crm_deals", a),
       count("crm_activities", a),
-    ]).then(([leads, users, invites, hooks, deals, acts]) =>
+    ]).then(([leads, users, invites, hooks, forms, deals, acts]) =>
       setSteps([
         { key: "leads", title: "Add your leads", hint: "Import from Zoho or Excel, or add one by hand.",
           path: "/leads/import", action: "Import leads", done: leads > 0 },
         { key: "team", title: "Invite your team", hint: "Give each salesperson a login and a role.",
           path: "/settings/users", action: "Invite", done: users > 1 || invites > 0 },
         { key: "source", title: "Connect a lead source", hint: "Website form, IndiaMart, Facebook Ads or Zapier.",
-          path: "/leads/webhook", action: "Connect", done: hooks > 0 },
+          path: "/leads/webhook", action: "Connect", done: hooks + forms > 0 },
         { key: "deal", title: "Create your first deal", hint: "Track a sale through your pipeline stages.",
           path: "/deals/create", action: "Add deal", done: deals > 0 },
         { key: "task", title: "Plan a follow-up", hint: "Add a call or meeting so nothing slips.",
@@ -70,12 +71,14 @@ export const GettingStarted = () => {
         <div key={s.key} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid #f1f3f5" }}>
           <CheckCircleFilled style={{ fontSize: 20, color: s.done ? "#0ca678" : "#dee2e6" }} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600, color: s.done ? "#868e96" : "#101322", textDecoration: s.done ? "line-through" : "none" }}>
-              {s.title}
+            <div style={{ fontWeight: 600, color: "#101322" }}>
+              {s.title}{s.done ? <Tag color="green" style={{ marginLeft: 8 }}>Done</Tag> : null}
             </div>
             {!s.done ? <Text type="secondary" style={{ fontSize: 12.5 }}>{s.hint}</Text> : null}
           </div>
-          {!s.done ? <Button size="small" onClick={() => navigate(s.path)}>{s.action}</Button> : null}
+          {!s.done ? <Button size="small" onClick={() => navigate(s.path)}>{s.action}</Button> : (
+            <Button size="small" type="link" aria-label={`Open: ${s.title}`} onClick={() => navigate(s.path)}>Open</Button>
+          )}
         </div>
       ))}
     </Card>
