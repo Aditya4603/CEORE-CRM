@@ -14,7 +14,7 @@ import {
 import dayjs from "dayjs";
 import { supabaseClient } from "../supabaseClient";
 import { useIdentity } from "../identity";
-import { useMembers, useModuleFields, type FieldDef } from "../components/fieldForm";
+import { UTM_FIELDS, useMembers, useModuleFields, type FieldDef } from "../components/fieldForm";
 import type { FormSettings } from "../webform/main";
 import { AdminOnly } from "./settings";
 
@@ -34,20 +34,30 @@ type WebForm = {
 };
 
 // Filled in by the CRM, or of no use to a visitor.
-const NOT_ON_FORMS = new Set(["status", "source", "rating", "currency", "owner_id"]);
+const NOT_ON_FORMS = new Set(["status", "source", "rating", "currency", "owner_id", ...UTM_FIELDS]);
 const NO_VISITOR_INPUT = new Set(["lookup", "user", "pipeline", "stage"]);
 const START_FIELDS = ["first_name", "last_name", "email", "mobile", "company_name", "notes"];
 const START_REQUIRED = new Set(["last_name", "mobile"]);
 
 const formUrl = (id: string) => `${window.location.origin}/form.html?id=${id}`;
 
+// Remembers the campaign (utm_…) a visitor came from while they browse the site.
+const SAVE_UTM = `(function () {
+  var q = new URLSearchParams(location.search), u = {};
+  ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"].forEach(function (k) { if (q.get(k)) u[k] = q.get(k); });
+  try { if (Object.keys(u).length) sessionStorage.setItem("ceore_utm", JSON.stringify(u)); } catch (e) {}
+})();`;
+const trackingCode = `<script>\n${SAVE_UTM}\n</script>`;
+
 // The height is only a first guess; the script sets the exact one. If a site
 // removes the script, the form still works.
 const embedCode = (f: WebForm) => `<iframe id="ceore-form-${f.id}" src="${formUrl(f.id)}" title="Contact form" style="width:100%;height:${220 + f.fields.length * 88}px;border:0"></iframe>
 <script>
+${SAVE_UTM}
 window.addEventListener("message", function (e) {
   if (e.origin !== "${window.location.origin}" || !e.data || e.data.ceoreForm !== "${f.id}") return;
   if (e.data.height) document.getElementById("ceore-form-${f.id}").style.height = e.data.height + "px";
+  try { e.source.postMessage({ ceoreUtm: JSON.parse(sessionStorage.getItem("ceore_utm") || "{}") }, e.origin); } catch (x) {}
   if (/^https?:/i.test(e.data.redirect || "")) window.location.href = e.data.redirect;
 });
 </script>`;
@@ -63,6 +73,20 @@ const CodeModal = ({ form, onClose }: { form: WebForm | null; onClose: () => voi
       <Paragraph copyable={{ text: embedCode(form), tooltips: ["Copy code", "Copied"] }} style={{ margin: "8px 0 0" }}>
         <Text strong>Copy code</Text>
       </Paragraph>
+      <details style={{ marginTop: 12 }}>
+        <summary style={{ cursor: "pointer", fontWeight: 600 }}>Running ads? Track which campaign each lead came from</summary>
+        <Paragraph type="secondary" style={{ margin: "8px 0" }}>
+          The form code already does this when the ad opens the page with the form. If your ads open other pages,
+          also paste this once before <Text code>{"</head>"}</Text> in your site's theme
+          (Shopify: Online Store → Themes → ⋯ → Edit code → theme.liquid).
+        </Paragraph>
+        <pre style={{ background: "#f5f7fb", padding: 12, borderRadius: 8, fontSize: 12, whiteSpace: "pre-wrap", wordBreak: "break-all", maxHeight: 160, overflow: "auto", margin: 0 }}>
+          {trackingCode}
+        </pre>
+        <Paragraph copyable={{ text: trackingCode, tooltips: ["Copy code", "Copied"] }} style={{ margin: "8px 0 0" }}>
+          <Text strong>Copy tracking code</Text>
+        </Paragraph>
+      </details>
     </div>
   );
   const steps = (items: React.ReactNode[]) => (
@@ -100,6 +124,12 @@ const CodeModal = ({ form, onClose }: { form: WebForm | null; onClose: () => voi
               <>
                 <Paragraph>No website needed. Share this link on WhatsApp, Instagram or email, or turn it into a QR code.</Paragraph>
                 <Paragraph copyable={{ text: formUrl(form.id) }} code style={{ wordBreak: "break-all" }}>{formUrl(form.id)}</Paragraph>
+                <Paragraph type="secondary">
+                  To see which campaign a lead came from, add UTM values to the end of the link, for example:
+                </Paragraph>
+                <Paragraph copyable={{ text: `${formUrl(form.id)}&utm_source=instagram&utm_medium=social&utm_campaign=diwali_sale` }} code style={{ wordBreak: "break-all" }}>
+                  {formUrl(form.id)}&amp;utm_source=instagram&amp;utm_medium=social&amp;utm_campaign=diwali_sale
+                </Paragraph>
                 <Button icon={<LinkOutlined />} href={formUrl(form.id)} target="_blank">Open the form</Button>
               </>
             ),

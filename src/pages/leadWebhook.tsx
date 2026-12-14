@@ -117,7 +117,8 @@ export const LeadWebhook = () => {
               <Typography.Text code>mobile</Typography.Text>, <Typography.Text code>company</Typography.Text>,{" "}
               <Typography.Text code>lead_source</Typography.Text>, <Typography.Text code>city</Typography.Text>,{" "}
               <Typography.Text code>message</Typography.Text>, <Typography.Text code>lead_id</Typography.Text> (stops
-              duplicates).
+              duplicates). Campaign details: <Typography.Text code>utm_source</Typography.Text>, utm_medium, utm_campaign,
+              utm_term and utm_content.
             </Typography.Paragraph>
             <Typography.Paragraph style={{ marginBottom: 8 }}>
               Your own fields work too: send the field's label, e.g. <Typography.Text code>Product Name</Typography.Text>.

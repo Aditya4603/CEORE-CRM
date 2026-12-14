@@ -46,6 +46,9 @@ export type FieldDef = {
 
 type Option = { label: string; value: string };
 
+// Filled in automatically from ad links: shown on the lead, not on its form.
+export const UTM_FIELDS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
+
 // ---- Data hooks -----------------------------------------------------------
 export type Layout = {
   id: string;
@@ -437,7 +440,7 @@ const rowOrder = (a: FieldDef[], b: FieldDef[]) =>
 // ---- Form body (put inside <Form>) -----------------------------------------
 export const FieldFormBody = ({
   module,
-  fields,
+  fields: allFields,
   isLoading,
   isCreate = false,
   layouts = [],
@@ -456,6 +459,7 @@ export const FieldFormBody = ({
   pipelineIds?: string[];
   resetKey?: number;
 }) => {
+  const fields = allFields.filter((f) => !UTM_FIELDS.includes(f.api_name));
   const form = Form.useFormInstance();
   const members = useMembers();
   const me = useIdentity();

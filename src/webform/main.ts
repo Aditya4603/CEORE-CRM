@@ -26,6 +26,17 @@ const formId = query.get("id") ?? "";
 const isPreview = query.has("preview");
 const embedded = window.parent !== window;
 
+// Campaign details for the lead: from this page's own link, or (embedded) sent
+// by the website's embed code, because a frame cannot read the website's address.
+const UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
+const utm: Record<string, string> = {};
+const addUtm = (get: (k: string) => unknown) =>
+  UTM.forEach((k) => { const v = get(k); if (typeof v === "string" && v) utm[k] = v; });
+addUtm((k) => query.get(k));
+window.addEventListener("message", (e) => {
+  if (embedded && e.source === window.parent && e.data?.ceoreUtm) addUtm((k) => e.data.ceoreUtm[k]);
+});
+
 async function rpc(name: string, args: unknown) {
   const key = import.meta.env.VITE_SUPABASE_KEY as string;
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/rpc/${name}`, {
@@ -132,7 +143,7 @@ function render(def: Definition) {
     button.disabled = true;
     button.textContent = "Sending…";
     try {
-      const res = await rpc("crm_web_form_submit", { p_id: formId, p_values: values, p_trap: trap.value });
+      const res = await rpc("crm_web_form_submit", { p_id: formId, p_values: values, p_trap: trap.value, p_utm: utm });
       if (!res.ok) return showError(res.field, res.error);
       showMessage(s.success || "Thank you! We will contact you soon.");
       if (/^https?:\/\//i.test(s.redirect ?? "")) {

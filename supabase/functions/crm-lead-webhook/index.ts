@@ -47,7 +47,11 @@ function fromShopify(b: any): Record<string, unknown> | null {
   const a = (isOrder ? b.shipping_address ?? b.billing_address : b.default_address) ?? {};
   // deno-lint-ignore no-explicit-any
   const items = isOrder ? b.line_items.map((i: any) => `${i.title} x ${i.quantity}`).join(", ") : "";
+  // Orders carry the page the customer first landed on, with its campaign details.
+  const landing = new URLSearchParams(String(b.landing_site ?? "").split("?")[1] ?? "");
+  const utm = Object.fromEntries([...landing].filter(([k]) => k.startsWith("utm_")));
   return {
+    ...utm,
     external_id: c.id ? `shopify-${c.id}` : `shopify-order-${b.id}`,
     first_name: c.first_name ?? a.first_name,
     last_name: c.last_name ?? a.last_name,
