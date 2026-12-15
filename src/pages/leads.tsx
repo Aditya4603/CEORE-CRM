@@ -44,6 +44,7 @@ import { RecordHistory } from "../components/history";
 import { ModuleList, fieldOptions } from "../components/moduleList";
 import { KanbanBoard } from "../components/kanban";
 import { DueText, LeadFollowUps } from "../components/followUps";
+import { supabaseClient } from "../supabaseClient";
 
 // ---- List (shared Zoho-style list: views, filters, sort, columns, Kanban) --
 export const LeadList = () => {
@@ -212,6 +213,14 @@ const ConvertButton = ({ lead }: { lead: any }) => {
       });
       const dealId = deal.data.id;
 
+      // The lead's follow-ups now also belong to the new deal, contact and company
+      // (they stay linked to the lead too, so its history is kept).
+      const { error: moveErr } = await supabaseClient
+        .from("crm_activities")
+        .update({ deal_id: dealId, contact_id: contactId, organization_id: orgId })
+        .eq("lead_id", lead.id);
+      if (moveErr) throw moveErr;
+
       await updateAsync({
         resource: "crm_leads",
         id: lead.id,
@@ -237,7 +246,7 @@ const ConvertButton = ({ lead }: { lead: any }) => {
   return (
     <Popconfirm
       title="Convert this lead?"
-      description="Creates a Company, Contact and Deal, then marks the lead converted."
+      description="Creates a Company, Contact and Deal, moves the lead's follow-ups to them, then marks the lead converted."
       okText="Convert"
       onConfirm={run}
     >
