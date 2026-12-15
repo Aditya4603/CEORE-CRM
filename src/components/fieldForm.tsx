@@ -48,6 +48,8 @@ type Option = { label: string; value: string };
 
 // Filled in automatically from ad links: shown on the lead, not on its form.
 export const UTM_FIELDS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
+// Kept up to date by the CRM itself (from the lead's follow-ups).
+export const AUTO_FIELDS = [...UTM_FIELDS, "next_follow_up_at"];
 
 // ---- Data hooks -----------------------------------------------------------
 export type Layout = {
@@ -187,6 +189,20 @@ const LOOKUPS: Record<
         value: [
           { field: "first_name", operator: "contains", value: q },
           { field: "last_name", operator: "contains", value: q },
+        ],
+      },
+    ],
+  },
+  leads: {
+    resource: "crm_leads",
+    label: (r) => (r ? contactName(r) : ""),
+    search: (q) => [
+      {
+        operator: "or",
+        value: [
+          { field: "first_name", operator: "contains", value: q },
+          { field: "last_name", operator: "contains", value: q },
+          { field: "company_name", operator: "contains", value: q },
         ],
       },
     ],
@@ -459,7 +475,7 @@ export const FieldFormBody = ({
   pipelineIds?: string[];
   resetKey?: number;
 }) => {
-  const fields = allFields.filter((f) => !UTM_FIELDS.includes(f.api_name));
+  const fields = allFields.filter((f) => !AUTO_FIELDS.includes(f.api_name));
   const form = Form.useFormInstance();
   const members = useMembers();
   const me = useIdentity();

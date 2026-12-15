@@ -62,6 +62,7 @@ export const Tasks = () => {
     resource: "crm_activities",
     pagination: { pageSize: 1000, mode: "server" },
     sorters: [{ field: "due_date", order: "asc" }],
+    meta: { select: "*, crm_leads(first_name, last_name)" },
   });
 
   const { mutate: update } = useUpdate();
@@ -118,6 +119,8 @@ export const Tasks = () => {
       return <Link to={`/contacts/show/${r.contact_id}`}>{contactMap.get(r.contact_id)}</Link>;
     if (r.organization_id && orgMap.get(r.organization_id))
       return <Link to={`/organizations/show/${r.organization_id}`}>{orgMap.get(r.organization_id)}</Link>;
+    if (r.lead_id && r.crm_leads)
+      return <Link to={`/leads/show/${r.lead_id}`}>{contactName(r.crm_leads)} (lead)</Link>;
     return <Text type="secondary">—</Text>;
   };
 

@@ -37,11 +37,13 @@ const StatCard = ({
   value,
   icon,
   accent,
+  note,
 }: {
   title: string;
   value: React.ReactNode;
   icon: React.ReactNode;
   accent: string;
+  note?: React.ReactNode;
 }) => (
   <Card
     className="crm-stat-card"
@@ -79,6 +81,7 @@ const StatCard = ({
         >
           {value}
         </div>
+        {note ? <div style={{ fontSize: 12, marginTop: 4 }}>{note}</div> : null}
       </div>
     </div>
   </Card>
@@ -174,6 +177,8 @@ export const Dashboard = () => {
   const wonValue = wonThisMonth.reduce((s, d) => s + Number(d.value || 0), 0);
 
   const openActivities = activities.filter((a) => !a.done);
+  const dueToday = openActivities.filter((a) => a.due_date && dayjs(a.due_date).isSame(dayjs(), "day")).length;
+  const overdue = openActivities.filter((a) => a.due_date && dayjs(a.due_date).isBefore(dayjs().startOf("day"))).length;
   const upcoming = [...openActivities]
     .filter((a) => a.due_date)
     .sort((a, b) => dayjs(a.due_date).valueOf() - dayjs(b.due_date).valueOf())
@@ -250,6 +255,12 @@ export const Dashboard = () => {
           <StatCard
             title="Open tasks"
             value={openActivities.length}
+            note={dueToday || overdue ? (
+              <a onClick={() => navigate("/activities")}>
+                <span style={{ color: "#f08c00" }}>{dueToday} due today</span>
+                {overdue ? <span style={{ color: "#e03131" }}> · {overdue} overdue</span> : null}
+              </a>
+            ) : <Text type="secondary">Nothing due today</Text>}
             icon={<CarryOutOutlined />}
             accent="#7048e8"
           />

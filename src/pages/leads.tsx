@@ -43,6 +43,7 @@ import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldFo
 import { RecordHistory } from "../components/history";
 import { ModuleList, fieldOptions } from "../components/moduleList";
 import { KanbanBoard } from "../components/kanban";
+import { DueText, LeadFollowUps } from "../components/followUps";
 
 // ---- List (shared Zoho-style list: views, filters, sort, columns, Kanban) --
 export const LeadList = () => {
@@ -84,7 +85,7 @@ export const LeadList = () => {
         searchFields={["first_name", "last_name", "email", "phone", "mobile", "company_name"]}
         searchPlaceholder="Search name, email, phone, company"
         defaultSort={[{ field: "created_at", order: "desc" }]}
-        baseKeys={["first_name", "last_name", "company_name", "status", "source", "est_value"]}
+        baseKeys={["first_name", "last_name", "company_name", "status", "source", "est_value", "next_follow_up_at"]}
         baseColumns={(fields) => [
           { title: "Lead", sortField: "last_name",
             render: (r) => <NameCell name={contactName(r)} subtitle={r.company_name || r.title} /> },
@@ -94,6 +95,8 @@ export const LeadList = () => {
           { title: "Source", sortField: "source", responsive: ["lg"], render: (r) => labelFor(LEAD_SOURCES, r.source) },
           { title: "Est. value", sortField: "est_value", align: "right",
             render: (r) => <Money value={r.est_value} currency={r.currency} /> },
+          { title: "Next follow-up", sortField: "next_follow_up_at", responsive: ["md"],
+            render: (r) => r.next_follow_up_at ? <DueText a={{ due_date: r.next_follow_up_at }} /> : "—" },
         ]}
         board={(filters, sorters, fields) => (
           <KanbanBoard
@@ -280,6 +283,7 @@ export const LeadShow = () => {
           </Descriptions.Item>
         </Descriptions>
       </Card>
+      {record ? <LeadFollowUps lead={record} /> : null}
       <Card title="History" style={{ marginTop: 16 }}>
         <RecordHistory table="crm_leads" id={record?.id} />
       </Card>

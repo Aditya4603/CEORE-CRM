@@ -18,6 +18,7 @@ import { useState } from "react";
 import dayjs from "dayjs";
 import { EntityAvatar } from "./ui";
 import { GlobalSearch } from "./GlobalSearch";
+import { FollowUpAlerts } from "./followUps";
 
 const { Text } = Typography;
 
@@ -142,6 +143,7 @@ export const Header = () => {
       </Dropdown>
 
       <NotificationBell userId={identity?.id} />
+      <FollowUpAlerts userId={identity?.id} />
 
       <div className="crm-hide-phone" style={{ width: 1, height: 28, background: "#eef0f6" }} />
 

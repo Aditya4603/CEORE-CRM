@@ -14,7 +14,7 @@ import {
 import dayjs from "dayjs";
 import { supabaseClient } from "../supabaseClient";
 import { useIdentity } from "../identity";
-import { UTM_FIELDS, useMembers, useModuleFields, type FieldDef } from "../components/fieldForm";
+import { AUTO_FIELDS, useMembers, useModuleFields, type FieldDef } from "../components/fieldForm";
 import type { FormSettings } from "../webform/main";
 import { AdminOnly } from "./settings";
 
@@ -34,7 +34,7 @@ type WebForm = {
 };
 
 // Filled in by the CRM, or of no use to a visitor.
-const NOT_ON_FORMS = new Set(["status", "source", "rating", "currency", "owner_id", ...UTM_FIELDS]);
+const NOT_ON_FORMS = new Set(["status", "source", "rating", "currency", "owner_id", ...AUTO_FIELDS]);
 const NO_VISITOR_INPUT = new Set(["lookup", "user", "pipeline", "stage"]);
 const START_FIELDS = ["first_name", "last_name", "email", "mobile", "company_name", "notes"];
 const START_REQUIRED = new Set(["last_name", "mobile"]);
