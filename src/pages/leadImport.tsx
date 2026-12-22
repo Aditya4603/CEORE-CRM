@@ -20,7 +20,7 @@ const OWNER = "owner_id";
 const NEW_SECTION = "Additional Information";
 
 // ---- CSV ------------------------------------------------------------------
-function parseCsv(text: string): string[][] {
+export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
