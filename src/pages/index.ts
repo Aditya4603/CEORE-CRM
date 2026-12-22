@@ -17,6 +17,7 @@ export { DealList, DealCreate, DealEdit, DealShow } from "./deals";
 export { LeadList, LeadCreate, LeadEdit, LeadShow } from "./leads";
 export { LeadImport } from "./leadImport";
 export { LeadWebhook } from "./leadWebhook";
+export { LeadFinder } from "./leadFinder";
 export { Tasks } from "./tasks";
 export { SettingsHome, LayoutEditor } from "./settings";
 export { PipelinesSettings } from "./settingsPipelines";

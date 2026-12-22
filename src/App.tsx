@@ -52,6 +52,7 @@ import {
   LeadShow,
   LeadImport,
   LeadWebhook,
+  LeadFinder,
   Tasks,
   ActivityCreate,
   ActivityEdit,
@@ -167,6 +168,7 @@ function App() {
                   <Route path="create" element={<LeadCreate />} />
                   <Route path="import" element={<LeadImport />} />
                   <Route path="webhook" element={<LeadWebhook />} />
+                  <Route path="find" element={<LeadFinder />} />
                   <Route path="edit/:id" element={<LeadEdit />} />
                   <Route path="show/:id" element={<LeadShow />} />
                 </Route>
