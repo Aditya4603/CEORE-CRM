@@ -7,7 +7,7 @@ import { ArrowRightOutlined, PlusOutlined } from "@ant-design/icons";
 import { supabaseClient } from "../supabaseClient";
 import { CompanyMatches } from "../components/companyMatches";
 import { PeopleMatches } from "../components/peopleMatches";
-import { OutreachList } from "../components/outreach";
+import { isGoogleReturn, OutreachList } from "../components/outreach";
 import { AGENT_NAME, callFinder, type Campaign } from "../components/finderApi";
 
 const { Text, Title, Paragraph } = Typography;
@@ -40,7 +40,7 @@ export const LeadFinder = () => {
     }));
 
   // The campaigns are saved for this user, so a refresh does not lose them.
-  const [view, setView] = useState<"find" | "emails">("find");
+  const [view, setView] = useState<"find" | "emails">(() => (isGoogleReturn() ? "emails" : "find"));
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     supabaseClient.from("crm_finder_plans").select("data").maybeSingle().then(({ data }) => {

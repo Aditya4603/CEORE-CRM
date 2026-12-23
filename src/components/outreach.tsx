@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useInvalidate } from "@refinedev/core";
 import { Link } from "react-router";
 import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from "antd";
-import { MailOutlined, RobotOutlined, SettingOutlined } from "@ant-design/icons";
+import { GoogleOutlined, MailOutlined, RobotOutlined, SettingOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { supabaseClient } from "../supabaseClient";
 import { callOutreach, type Campaign } from "./finderApi";
@@ -67,21 +67,65 @@ export const WriteEmails = ({ campaign, seller, recipients, onClose, onSaved }: 
 };
 
 // ---- Mailbox --------------------------------------------------------------------
-type Mailbox = { from_name: string; from_email: string; host: string; username: string; address: string; daily_limit: number; used_today: number };
+// Connect with Google: the admin allows sending once on Google's page, then comes back to /agent.
+const STATE_KEY = "crm_google_state";
+const googleRedirect = () => `${window.location.origin}/agent`;
+export const isGoogleReturn = () => {
+  const q = new URLSearchParams(window.location.search);
+  return q.has("state") && (q.has("code") || q.has("error"));
+};
+const startGoogle = async () => {
+  const state = crypto.randomUUID();
+  const { url } = await callOutreach({ action: "google_url", redirect: googleRedirect(), state });
+  sessionStorage.setItem(STATE_KEY, state);
+  window.location.assign(url);
+};
+// Reads Google's answer once and clears it from the address bar. True when a mailbox was connected.
+const finishGoogle = async () => {
+  if (!isGoogleReturn()) return false;
+  const q = new URLSearchParams(window.location.search);
+  const expected = sessionStorage.getItem(STATE_KEY);
+  sessionStorage.removeItem(STATE_KEY);
+  window.history.replaceState(window.history.state, "", "/agent");
+  if (q.has("error")) throw new Error("Google was not connected.");
+  // Only an answer to our own click counts, so nobody can slip in their mailbox with a link.
+  if (!expected || q.get("state") !== expected) throw new Error("This Google link has expired. Please connect again.");
+  await callOutreach({ action: "google_connect", redirect: googleRedirect(), code: q.get("code") });
+  return true;
+};
+
+type Mailbox = { provider: "smtp" | "google"; from_name: string; from_email: string; host: string; username: string; address: string; daily_limit: number; used_today: number };
 
 const MailboxForm = ({ mailbox, onClose }: { mailbox: Mailbox | null; onClose: () => void }) => {
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"choose" | "google" | "smtp">(mailbox?.provider ?? "choose");
+  const google = mode === "google";
+  const connect = async () => {
+    setBusy(true);
+    try { await startGoogle(); } catch (e: any) { message.error(e.message); setBusy(false); }
+  };
   const run = async (work: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try { await work(); message.success(done); onClose(); } catch (e: any) { message.error(e.message); } finally { setBusy(false); }
   };
-  const save = (v: any) => run(() => rpc("crm_mailbox_save", {
+  const save = (v: any) => run(() => google ? rpc("crm_mailbox_details", {
+    p_from_name: v.from_name, p_address: v.address, p_daily_limit: v.daily_limit,
+  }) : rpc("crm_mailbox_save", {
     p_from_name: v.from_name, p_from_email: v.from_email, p_host: v.host, p_username: v.username, p_password: v.password || "",
     p_address: v.address, p_daily_limit: v.daily_limit,
   }), "Mailbox saved");
   const need = [{ required: true, message: "Required" }];
+  if (mode === "choose") return (
+    <Modal open title="Which email should we send from?" onCancel={onClose} footer={null}>
+      <Space orientation="vertical" style={{ width: "100%" }}>
+        <Button type="primary" size="large" block icon={<GoogleOutlined />} onClick={connect} loading={busy}>Connect with Google</Button>
+        <Text type="secondary">For Gmail and Google Workspace. You do this once. The CRM can only send emails; it cannot read your inbox.</Text>
+        <Button type="link" style={{ padding: 0 }} disabled={busy} onClick={() => setMode("smtp")}>Other email (advanced)</Button>
+      </Space>
+    </Modal>
+  );
   return (
     <Modal open title="Your mailbox" onCancel={onClose} okText="Save" onOk={form.submit} confirmLoading={busy}
       footer={(buttons) => (
@@ -96,7 +140,12 @@ const MailboxForm = ({ mailbox, onClose }: { mailbox: Mailbox | null; onClose: (
         </Space>
       )}>
       <Form form={form} layout="vertical" onFinish={save} initialValues={mailbox ?? { daily_limit: 20 }}>
+        {google ? (
+          <Alert type="success" showIcon style={{ marginBottom: 16 }} title={`Connected: ${mailbox!.from_email}`}
+            action={<Button size="small" onClick={connect} disabled={busy}>Connect again</Button>} />
+        ) : null}
         <Form.Item name="from_name" label="Sender name" rules={need}><Input maxLength={100} placeholder="Priya from ABC Foods" /></Form.Item>
+        {google ? null : <>
         <Form.Item name="from_email" label="Sender email" rules={[...need, { type: "email", message: "Enter an email address" }]}><Input placeholder="sales@yourcompany.com" /></Form.Item>
         <Form.Item name="host" label="Mail server (SMTP)" rules={need} extra="Uses port 465 (SSL). Gmail: smtp.gmail.com. Zoho India: smtp.zoho.in. Hostinger: smtp.hostinger.com.">
           <Input placeholder="smtp.gmail.com" />
@@ -106,6 +155,7 @@ const MailboxForm = ({ mailbox, onClose }: { mailbox: Mailbox | null; onClose: (
           extra="Gmail and Zoho need an app password, not your normal one. It is stored encrypted and never shown again.">
           <Input.Password autoComplete="new-password" placeholder={mailbox ? "Leave empty to keep the saved one" : ""} />
         </Form.Item>
+        </>}
         <Form.Item name="address" label="Business postal address" rules={need} extra="Shown under every email, so people know who is writing.">
           <Input.TextArea rows={2} maxLength={300} />
         </Form.Item>
@@ -152,7 +202,11 @@ export const OutreachList = () => {
     if (list.error || box.error) message.error((list.error ?? box.error)!.message);
     setEmails((list.data as Email[]) ?? []); setMailbox(box.data ?? null); setLoading(false);
   };
-  useEffect(() => { load(); supabaseClient.rpc("crm_is_admin").then(({ data }) => setIsAdmin(!!data)); }, []);
+  useEffect(() => {
+    finishGoogle().then((connected) => { if (connected) { message.success("Google connected"); setSettings(true); } })
+      .catch((e) => message.error(e.message, 8)).finally(load);
+    supabaseClient.rpc("crm_is_admin").then(({ data }) => setIsAdmin(!!data));
+  }, []);
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -161,6 +215,7 @@ export const OutreachList = () => {
   };
 
   const chosen = emails.filter((e) => picked.includes(e.id) && unsent(e));
+  const ready = !!mailbox?.from_name && !!mailbox.address; // Google is connected before these are filled in
   const left = mailbox ? Math.max(mailbox.daily_limit - mailbox.used_today, 0) : 0;
 
   const send = () => modal.confirm({
@@ -193,8 +248,12 @@ export const OutreachList = () => {
         <Alert type="info" showIcon style={{ marginBottom: 16 }} title="Connect your mailbox to send emails"
           description={isAdmin ? "Emails go out from your own address, and replies come back to it." : "Ask your company admin to connect it."} />
       ) : null}
+      {mailbox && !ready ? (
+        <Alert type="warning" showIcon style={{ marginBottom: 16 }} title="Add your sender name and postal address to start sending"
+          action={isAdmin ? <Button size="small" onClick={() => setSettings(true)}>Add now</Button> : null} />
+      ) : null}
       <Space wrap style={{ marginBottom: 12 }}>
-        <Button type="primary" icon={<MailOutlined />} onClick={send} loading={busy} disabled={!mailbox || !chosen.length || chosen.length > left}>
+        <Button type="primary" icon={<MailOutlined />} onClick={send} loading={busy} disabled={!ready || !chosen.length || chosen.length > left}>
           Approve and send {chosen.length || ""}
         </Button>
         <Popconfirm title="Delete these drafts?" onConfirm={() => run(async () => { await rpc("crm_outreach_discard", { p_ids: chosen.map((e) => e.id) }); setPicked([]); })}>
@@ -233,7 +292,7 @@ export const OutreachList = () => {
               ) : null },
         ]}
       />
-      {settings ? <MailboxForm mailbox={mailbox} onClose={() => { setSettings(false); load(); }} /> : null}
+      {settings && !loading ? <MailboxForm key={mailbox?.from_email} mailbox={mailbox} onClose={() => { setSettings(false); load(); }} /> : null}
       {editing ? <EditEmail email={editing} onClose={() => { setEditing(null); load(); }} /> : null}
     </Card>
   );

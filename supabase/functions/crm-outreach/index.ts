@@ -1,8 +1,10 @@
 // Emails for Find leads. Signed-in users only (verify_jwt = true).
 //   { action: "write", campaign, why, offer, company } -> AI writes one email for a campaign
 //   { action: "send", ids }  -> sends emails the user has just approved (at most 10)
-// The mailbox password is read here from the database and never leaves the server.
-// Secrets: KIMI_API_KEY, optional LEAD_FINDER_MODEL.
+//   { action: "google_url", redirect, state }  -> the Google page where an admin allows sending
+//   { action: "google_connect", redirect, code }  -> saves that permission as the company mailbox
+// The mailbox password or Google token is read here from the database and never leaves the server.
+// Secrets: KIMI_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, optional LEAD_FINDER_MODEL.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import nodemailer from "npm:nodemailer@6.9.16";
 
@@ -72,6 +74,81 @@ Return {"subject": "", "body": ""}.` },
   }
 }
 
+// ---- Google ---------------------------------------------------------------------
+const SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+const REDIRECTS = [`${APP}/agent`, "http://localhost:5173/agent"];
+
+function googleKeys() {
+  const id = Deno.env.get("GOOGLE_CLIENT_ID")?.trim(), secret = Deno.env.get("GOOGLE_CLIENT_SECRET")?.trim();
+  if (!id || !secret) throw new UserError("Connect with Google is not set up yet (GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is missing).");
+  return { id, secret };
+}
+
+async function googleToken(params: Record<string, string>) {
+  const { id, secret } = googleKeys();
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    body: new URLSearchParams({ ...params, client_id: id, client_secret: secret }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) console.error("google token", res.status, data.error);
+  return { ok: res.ok, data };
+}
+
+// deno-lint-ignore no-explicit-any
+async function googleAdmin(req: Request, b: any) {
+  if (await asUser(req, "crm_is_admin", {}) !== true) throw new UserError("Only an admin can connect a mailbox");
+  if (!REDIRECTS.includes(b.redirect)) throw new UserError("Open the CRM at crm.ceore.si to connect Google.");
+}
+
+// deno-lint-ignore no-explicit-any
+async function googleUrl(req: Request, b: any) {
+  await googleAdmin(req, b);
+  // consent + offline: Google gives a lasting token every time, so connecting again always works.
+  const q = new URLSearchParams({
+    client_id: googleKeys().id, redirect_uri: b.redirect, response_type: "code", scope: `openid email ${SEND_SCOPE}`,
+    access_type: "offline", prompt: "consent select_account", state: str(b.state, 100),
+  });
+  return { url: `https://accounts.google.com/o/oauth2/v2/auth?${q}` };
+}
+
+// deno-lint-ignore no-explicit-any
+async function googleConnect(req: Request, b: any) {
+  await googleAdmin(req, b);
+  const account = await asUser(req, "crm_current_account_id", {});
+  if (!account) throw new UserError("No CRM company for this user");
+  const { ok, data } = await googleToken({ grant_type: "authorization_code", code: str(b.code, 1000), redirect_uri: b.redirect });
+  if (!ok) throw new UserError("Google did not accept the connection. Please connect again.");
+  if (!String(data.scope).split(" ").includes(SEND_SCOPE)) {
+    throw new UserError("Google was not allowed to send email. Connect again and tick \"Send email on your behalf\".");
+  }
+  // Straight from Google over HTTPS, so the signature needs no separate check.
+  const part = String(data.id_token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  const email = JSON.parse(atob(part)).email;
+  if (!email || !data.refresh_token) throw new UserError("Google did not give a lasting connection. Please connect again.");
+  await asServer("crm_mailbox_google", { p_account: account, p_email: email, p_token: data.refresh_token });
+  return { email };
+}
+
+// Sends one finished message through Gmail. Returns the problem, or null when it was sent.
+async function gmailSend(accessToken: string, raw: string): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ raw }),
+      signal: AbortSignal.timeout(12_000),
+    });
+  } catch { return "Gmail did not answer. Check your Sent folder before sending again."; }
+  if (res.ok) return null;
+  console.error("gmail", res.status, (await res.text()).slice(0, 300));
+  if (res.status === 429) return "Gmail's sending limit is reached. Try again tomorrow.";
+  if (res.status === 400) return "Gmail refused this address or message.";
+  return "Gmail did not send this email. Try again, or connect Google again.";
+}
+
 const isPrivateIp = (ip: string) => {
   const [a, b] = ip.split(".").map(Number);
   return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) ||
@@ -95,8 +172,20 @@ async function send(req: Request, b: any) {
   let sent = 0, failed = 0, problem = "";
   if (rows.length) {
     const m = rows[0];
+    const google = m.provider === "google";
+    let accessToken = "";
     let mailer: ReturnType<typeof nodemailer.createTransport> | null = null;
-    try {
+    if (google) {
+      // Here nodemailer only builds the message; Gmail sends it.
+      mailer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
+      try {
+        const { ok, data } = await googleToken({ grant_type: "refresh_token", refresh_token: m.password });
+        if (ok) accessToken = data.access_token;
+        else problem = data.error === "invalid_grant"
+          ? "Google access has ended. Open Mailbox and connect Google again."
+          : "Google did not answer correctly. Please try again.";
+      } catch (e) { problem = e instanceof UserError ? e.message : "Could not reach Google. Please try again."; }
+    } else try {
       // Connects to the address we checked, so the name cannot point at a private one.
       const ips = await Deno.resolveDns(m.host, "A");
       if (!ips.length || ips.some(isPrivateIp)) throw new Error("not a public server");
@@ -111,11 +200,12 @@ async function send(req: Request, b: any) {
       if (!error) {
         const link = `${APP}/unsubscribe.html?t=${r.token}`;
         try {
-          await mailer!.sendMail({
+          const built = await mailer!.sendMail({
             from: { name: r.from_name, address: r.from_email }, to: r.to_email, subject: r.subject,
             text: `${r.body}\n\n${r.from_name}\n${r.address}\n\nDon't want these emails? Unsubscribe: ${link}`,
             headers: { "List-Unsubscribe": `<${link}>` },
           });
+          if (google) error = await gmailSend(accessToken, built.message.toString("base64url"));
         } catch (e) { error = explain(e); }
       }
       if (error) failed++; else sent++;
@@ -133,6 +223,8 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     if (b.action === "write") return reply(200, await write(req, b));
     if (b.action === "send") return reply(200, await send(req, b));
+    if (b.action === "google_url") return reply(200, await googleUrl(req, b));
+    if (b.action === "google_connect") return reply(200, await googleConnect(req, b));
     return reply(400, { error: "Unknown action" });
   } catch (e) {
     if (e instanceof UserError) return reply(400, { error: e.message });
