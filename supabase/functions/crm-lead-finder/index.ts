@@ -126,14 +126,24 @@ async function suggest(req: Request, b: any) {
   const text = html.replace(/<(script|style|svg|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 6000);
   try {
     const a = await askAi(`${isSite ? "This is the text of a company's website. Decide who would buy from this company." : "This is a seller's description of their ideal customer. Describe the companies that fit it."}
-Return {"offer": "what the seller sells, one sentence, or an empty string if the text does not say", "jobTitles": ["3 to 5 job titles of the person who decides to buy"], "industries": ["3 to 5 types of business that would buy, 1-3 words each"], "keywords": ["8 to 12 words or short phrases, 1-2 words each, that describe the companies that would buy: what they make, sell or do"]}.
+Split the buyers into 3 to 5 different groups ("campaigns"), the best group first. Every group must be businesses, not private people.
+Return {"company": "the seller's name, or an empty string", "offer": "what the seller sells, one sentence, or an empty string if the text does not say", "campaigns": [{"name": "the group, 2-4 words", "why": "why they would buy, one short sentence", "industry": "type of business, 1-3 words", "keywords": ["6 to 10 words or short phrases, 1-2 words each, that such companies use for what they make, sell or do"], "jobTitles": ["3 to 5 job titles of the person who decides to buy"]}]}.
 TEXT:
 ${text}`);
     const list = (v: unknown, max = 5) => (Array.isArray(v) ? v : []).map((x) => str(x, 60)).filter(Boolean).slice(0, max);
-    return { offer: str(a.offer, 300), jobTitles: list(a.jobTitles), industries: list(a.industries), keywords: list(a.keywords, 12) };
+    // deno-lint-ignore no-explicit-any
+    const campaigns = (Array.isArray(a.campaigns) ? a.campaigns : []).map((c: any) => ({
+      name: str(c?.name, 60), why: str(c?.why, 200), industry: str(c?.industry, 60), keywords: list(c?.keywords, 10), jobTitles: list(c?.jobTitles),
+    })).filter((c: { name: string; keywords: string[] }) => c.name && c.keywords.length).slice(0, 5);
+    if (!campaigns.length) throw new Error("no campaigns");
+    return {
+      company: str(a.company, 100), offer: str(a.offer, 300), campaigns,
+      // For pages opened before campaigns existed.
+      jobTitles: campaigns[0].jobTitles, industries: campaigns.map((c: { industry: string }) => c.industry), keywords: campaigns[0].keywords,
+    };
   } catch (e) {
     console.error("suggest", e);
-    throw new UserError("The AI is busy right now. Try again, or fill in the boxes yourself.");
+    throw new UserError("The AI is busy right now. Try again, or enter keywords yourself.");
   }
 }
 
