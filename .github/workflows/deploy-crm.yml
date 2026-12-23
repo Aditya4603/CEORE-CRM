@@ -68,4 +68,4 @@ jobs:
           # IS the crm folder — ceore.si is never touched.
           # The pages go up last, and only if everything else arrived. Until then
           # visitors keep the old page, whose files are still on the server.
-          lftp -e "set cmd:fail-exit true; set ssl:verify-certificate no; set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:timeout 20; set net:max-retries 3; set net:reconnect-interval-base 5; mirror -R --verbose --exclude-glob *.html ./dist/ ./; mput -O ./ ./dist/*.html; bye"-u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER"
+          lftp -e "set cmd:fail-exit true; set ssl:verify-certificate no; set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:timeout 20; set net:max-retries 3; set net:reconnect-interval-base 5; mirror -R --verbose --exclude-glob *.html ./dist/ ./; mput -O ./ ./dist/*.html; bye" -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER"
