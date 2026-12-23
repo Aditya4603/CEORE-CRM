@@ -1,5 +1,5 @@
 // Find leads, step by step: enter a website (or one sentence), AI reads it and splits
-// the buyers into campaigns, then each campaign searches our own company database
+// the buyers into campaigns, then each campaign searches the CEORE company database
 // (Companies) or public LinkedIn results in Google (People).
 import { useEffect, useState } from "react";
 import { App, Button, Card, Col, Input, Row, Segmented, Select, Space, Spin, Steps, Tabs, Typography } from "antd";
@@ -14,8 +14,8 @@ const { Text, Title, Paragraph } = Typography;
 
 const countFor = async (keywords: string[]): Promise<number | null> => {
   if (!keywords.length) return 0;
-  const { data, error } = await supabaseClient.rpc("crm_directory_search", { p_keywords: keywords, p_limit: 1 });
-  return error ? null : data[0]?.total ?? 0;
+  const { data, error } = await supabaseClient.rpc("crm_directory_count", { p_keywords: keywords });
+  return error ? null : data;
 };
 
 let nextId = 1;
@@ -119,7 +119,7 @@ export const LeadFinder = () => {
           <div style={{ maxWidth: 620, margin: "32px auto", textAlign: "center" }}>
             <Title level={2} style={{ marginTop: 0 }}>Find new customers</Title>
             <Paragraph type="secondary">
-              {noSite ? "Describe your ideal customer in one sentence." : "Enter your company website."} AI finds who buys from you, then searches your company database.
+              {noSite ? "Describe your ideal customer in one sentence." : "Enter your company website."} AI finds who buys from you, then searches our company database.
             </Paragraph>
             <Space.Compact block>
               <Input size="large" value={site} onChange={(e) => setSite(e.target.value)} maxLength={300} disabled={reading}

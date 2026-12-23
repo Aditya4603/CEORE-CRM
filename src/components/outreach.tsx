@@ -18,7 +18,7 @@ const rpc = async (fn: string, args?: Record<string, unknown>) => {
 };
 
 // ---- Write emails for the chosen companies ------------------------------------
-export type Recipient = { id: string; name: string; email: string };
+export type Recipient = { id: string; name: string };
 
 export const WriteEmails = ({ campaign, seller, recipients, onClose, onSaved }: {
   campaign: Campaign; seller: { company: string; offer: string }; recipients: Recipient[]; onClose: () => void; onSaved: () => void;
@@ -40,7 +40,7 @@ export const WriteEmails = ({ campaign, seller, recipients, onClose, onSaved }: 
   const save = () => run("save", async () => {
     const r = await rpc("crm_outreach_draft", {
       p_campaign: campaign.name,
-      p_rows: recipients.map((c) => ({ directory_id: c.id, email: c.email, subject: fill(subject, c.name), body: fill(body, c.name) })),
+      p_rows: recipients.map((c) => ({ directory_id: c.id, subject: fill(subject, c.name), body: fill(body, c.name) })),
     });
     message.success(`${r.created} draft${r.created === 1 ? "" : "s"} saved${r.skipped ? `. ${r.skipped} skipped: already emailed or unsubscribed` : ""}. Nothing is sent yet.`);
     onSaved();
@@ -96,12 +96,23 @@ const finishGoogle = async () => {
 
 type Mailbox = { provider: "smtp" | "google"; from_name: string; from_email: string; host: string; username: string; address: string; daily_limit: number; used_today: number };
 
+// All use port 465. Zoho has two servers for its Indian accounts; the one that accepts the login is kept.
+const PROVIDERS: Record<string, { label: string; hosts: string[]; help: string }> = {
+  hostinger: { label: "Hostinger", hosts: ["smtp.hostinger.com"], help: "The password of this mailbox, not of your Hostinger account." },
+  zoho: { label: "Zoho Mail", hosts: ["smtppro.zoho.in", "smtp.zoho.in"], help: "If two-step login is on, create an app password in Zoho and use it here." },
+  titan: { label: "Titan", hosts: ["smtp.titan.email"], help: "The password of this mailbox. Titan must allow other email apps in its settings." },
+  yahoo: { label: "Yahoo", hosts: ["smtp.mail.yahoo.com"], help: "Yahoo needs an app password, not your normal one." },
+  other: { label: "Other email", hosts: [], help: "Some providers need an app password." },
+};
+const providerOf = (host?: string) => Object.keys(PROVIDERS).find((k) => PROVIDERS[k].hosts.includes(host ?? "")) ?? "other";
+
 const MailboxForm = ({ mailbox, onClose }: { mailbox: Mailbox | null; onClose: () => void }) => {
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"choose" | "google" | "smtp">(mailbox?.provider ?? "choose");
-  const google = mode === "google";
+  const [provider, setProvider] = useState(providerOf(mailbox?.host));
+  const google = mode === "google", other = provider === "other";
   const connect = async () => {
     setBusy(true);
     try { await startGoogle(); } catch (e: any) { message.error(e.message); setBusy(false); }
@@ -112,22 +123,29 @@ const MailboxForm = ({ mailbox, onClose }: { mailbox: Mailbox | null; onClose: (
   };
   const save = (v: any) => run(() => google ? rpc("crm_mailbox_details", {
     p_from_name: v.from_name, p_address: v.address, p_daily_limit: v.daily_limit,
-  }) : rpc("crm_mailbox_save", {
-    p_from_name: v.from_name, p_from_email: v.from_email, p_host: v.host, p_username: v.username, p_password: v.password || "",
-    p_address: v.address, p_daily_limit: v.daily_limit,
-  }), "Mailbox saved");
+  }) : callOutreach({
+    action: "mailbox_save", from_name: v.from_name, from_email: v.from_email, password: v.password || "", address: v.address, daily_limit: v.daily_limit,
+    // The saved server and username stay as they are unless a new login is typed.
+    hosts: other ? [v.host] : !v.password && mailbox ? [mailbox.host] : PROVIDERS[provider].hosts,
+    username: other ? v.username : v.from_email,
+  }), google ? "Mailbox saved" : "Mailbox connected");
   const need = [{ required: true, message: "Required" }];
   if (mode === "choose") return (
     <Modal open title="Which email should we send from?" onCancel={onClose} footer={null}>
       <Space orientation="vertical" style={{ width: "100%" }}>
         <Button type="primary" size="large" block icon={<GoogleOutlined />} onClick={connect} loading={busy}>Connect with Google</Button>
         <Text type="secondary">For Gmail and Google Workspace. You do this once. The CRM can only send emails; it cannot read your inbox.</Text>
-        <Button type="link" style={{ padding: 0 }} disabled={busy} onClick={() => setMode("smtp")}>Other email (advanced)</Button>
+        <Text strong style={{ display: "block", marginTop: 12 }}>Or use another email</Text>
+        <Space wrap>
+          {Object.entries(PROVIDERS).map(([k, p]) => (
+            <Button key={k} disabled={busy} onClick={() => { setProvider(k); setMode("smtp"); }}>{p.label}</Button>
+          ))}
+        </Space>
       </Space>
     </Modal>
   );
   return (
-    <Modal open title="Your mailbox" onCancel={onClose} okText="Save" onOk={form.submit} confirmLoading={busy}
+    <Modal open title={google || mailbox ? "Your mailbox" : `Connect ${PROVIDERS[provider].label}`} onCancel={onClose} okText={google || mailbox ? "Save" : "Connect"} onOk={form.submit} confirmLoading={busy}
       footer={(buttons) => (
         <Space style={{ width: "100%", justifyContent: "flex-end" }}>
           {mailbox ? (
@@ -136,6 +154,7 @@ const MailboxForm = ({ mailbox, onClose }: { mailbox: Mailbox | null; onClose: (
               <Button danger disabled={busy}>Remove</Button>
             </Popconfirm>
           ) : null}
+          {!mailbox ? <Button disabled={busy} onClick={() => setMode("choose")}>Back</Button> : null}
           {buttons}
         </Space>
       )}>
@@ -147,12 +166,14 @@ const MailboxForm = ({ mailbox, onClose }: { mailbox: Mailbox | null; onClose: (
         <Form.Item name="from_name" label="Sender name" rules={need}><Input maxLength={100} placeholder="Priya from ABC Foods" /></Form.Item>
         {google ? null : <>
         <Form.Item name="from_email" label="Sender email" rules={[...need, { type: "email", message: "Enter an email address" }]}><Input placeholder="sales@yourcompany.com" /></Form.Item>
-        <Form.Item name="host" label="Mail server (SMTP)" rules={need} extra="Uses port 465 (SSL). Gmail: smtp.gmail.com. Zoho India: smtp.zoho.in. Hostinger: smtp.hostinger.com.">
-          <Input placeholder="smtp.gmail.com" />
-        </Form.Item>
-        <Form.Item name="username" label="Username" rules={need}><Input autoComplete="off" placeholder="Usually your email address" /></Form.Item>
+        {other ? <>
+          <Form.Item name="host" label="Mail server (SMTP)" rules={need} extra="Your email provider can tell you. It must allow port 465 (SSL).">
+            <Input placeholder="mail.yourcompany.com" />
+          </Form.Item>
+          <Form.Item name="username" label="Username" rules={need}><Input autoComplete="off" placeholder="Usually your email address" /></Form.Item>
+        </> : null}
         <Form.Item name="password" label="Password" rules={mailbox ? [] : need}
-          extra="Gmail and Zoho need an app password, not your normal one. It is stored encrypted and never shown again.">
+          extra={`${PROVIDERS[provider].help} It is stored encrypted and never shown again.`}>
           <Input.Password autoComplete="new-password" placeholder={mailbox ? "Leave empty to keep the saved one" : ""} />
         </Form.Item>
         </>}
@@ -169,7 +190,7 @@ const MailboxForm = ({ mailbox, onClose }: { mailbox: Mailbox | null; onClose: (
 
 // ---- Outreach list --------------------------------------------------------------
 type Email = {
-  id: string; company_name: string; campaign: string; to_email: string; email_source: string; subject: string; body: string;
+  id: string; company_name: string; campaign: string; subject: string; body: string;
   status: string; error: string | null; lead_id: string | null; sent_at: string | null;
 };
 const STATUS: Record<string, { label: string; color?: string }> = {
@@ -195,7 +216,7 @@ export const OutreachList = () => {
   const load = async () => {
     const [list, box] = await Promise.all([
       supabaseClient.from("crm_outreach")
-        .select("id, company_name, campaign, to_email, email_source, subject, body, status, error, lead_id, sent_at")
+        .select("id, company_name, campaign, subject, body, status, error, lead_id, sent_at")
         .order("created_at", { ascending: false }).limit(500),
       supabaseClient.rpc("crm_mailbox_get"),
     ]);
@@ -271,7 +292,7 @@ export const OutreachList = () => {
         rowSelection={{ selectedRowKeys: picked, onChange: (k) => setPicked(k as string[]), getCheckboxProps: (e) => ({ disabled: !unsent(e) }) }}
         columns={[
           { title: "Company", width: 210, render: (_, e) => (
-            <div><Text strong>{e.company_name}</Text><div style={{ fontSize: 12.5, color: "#55596b" }}>{e.to_email}</div></div>
+            <Text strong>{e.company_name}</Text>
           ) },
           { title: "Email", render: (_, e) => (
             <div><Button type="link" style={{ padding: 0, height: "auto", whiteSpace: "normal", textAlign: "left" }} onClick={() => setEditing(e)}>{e.subject}</Button>
@@ -307,7 +328,7 @@ const EditEmail = ({ email, onClose }: { email: Email; onClose: () => void }) =>
     try { await rpc("crm_outreach_edit", { p_id: email.id, p_subject: subject, p_body: body }); onClose(); } catch (e: any) { message.error(e.message); }
   };
   return (
-    <Modal open width={680} title={`To ${email.to_email}`} onCancel={onClose} onOk={locked ? onClose : save} okText={locked ? "Close" : "Save"}
+    <Modal open width={680} title={`To ${email.company_name}`} onCancel={onClose} onOk={locked ? onClose : save} okText={locked ? "Close" : "Save"}
       cancelButtonProps={{ style: locked ? { display: "none" } : undefined }}>
       <Space orientation="vertical" style={{ width: "100%" }}>
         <Input value={subject} readOnly={locked} onChange={(e) => setSubject(e.target.value)} maxLength={200} aria-label="Subject" />

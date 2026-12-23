@@ -1,6 +1,8 @@
 // Emails for Find leads. Signed-in users only (verify_jwt = true).
 //   { action: "write", campaign, why, offer, company } -> AI writes one email for a campaign
 //   { action: "send", ids }  -> sends emails the user has just approved (at most 10)
+//   { action: "mailbox_save", hosts, username, password, from_name, from_email, address, daily_limit }
+//       -> logs in to the mailbox first, then saves it. hosts: the first one that accepts is kept.
 //   { action: "google_url", redirect, state }  -> the Google page where an admin allows sending
 //   { action: "google_connect", redirect, code }  -> saves that permission as the company mailbox
 // The mailbox password or Google token is read here from the database and never leaves the server.
@@ -163,6 +165,43 @@ function explain(e: any) {
   return "Could not reach the mail server on port 465. Check the server name.";
 }
 
+// Logs in and returns the open connection.
+async function openMailbox(host: string, user: string, pass: string) {
+  // Connects to the address we checked, so the name cannot point at a private one.
+  const ips = await Deno.resolveDns(host, "A");
+  if (!ips.length || ips.some(isPrivateIp)) throw new Error("not a public server");
+  const mailer = nodemailer.createTransport({
+    host: ips[0], port: 465, secure: true, tls: { servername: host }, auth: { user, pass },
+    pool: true, maxConnections: 1, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 12_000,
+  });
+  try { await mailer.verify(); } catch (e) { mailer.close(); throw e; }
+  return mailer;
+}
+
+// deno-lint-ignore no-explicit-any
+async function mailboxSave(req: Request, b: any) {
+  if (await asUser(req, "crm_is_admin", {}) !== true) throw new UserError("Only an admin can connect a mailbox");
+  const hosts = (Array.isArray(b.hosts) ? b.hosts : []).map((h: unknown) => str(h, 200).toLowerCase()).filter(Boolean).slice(0, 3);
+  const username = str(b.username), password = String(b.password ?? "").slice(0, 200);
+  if (!hosts.length || !username) throw new UserError("Fill in the email and mail server");
+  let host = hosts[0];
+  if (password) {
+    // Uses one of the day's searches, so passwords cannot be guessed here.
+    await asUser(req, "crm_lead_finder_take", { p_units: 1 });
+    let problem = "";
+    for (const h of hosts) {
+      try { (await openMailbox(h, username, password)).close(); host = h; problem = ""; break; }
+      catch (e) { const text = explain(e); if (!problem || text.includes("password")) problem = text; }
+    }
+    if (problem) throw new UserError(problem);
+  }
+  await asUser(req, "crm_mailbox_save", {
+    p_from_name: str(b.from_name, 100), p_from_email: str(b.from_email), p_host: host, p_username: username, p_password: password,
+    p_address: str(b.address, 300), p_daily_limit: Number(b.daily_limit),
+  });
+  return { ok: true };
+}
+
 // deno-lint-ignore no-explicit-any
 async function send(req: Request, b: any) {
   const ids = (Array.isArray(b.ids) ? b.ids : []).map((x: unknown) => str(x, 36));
@@ -186,14 +225,7 @@ async function send(req: Request, b: any) {
           : "Google did not answer correctly. Please try again.";
       } catch (e) { problem = e instanceof UserError ? e.message : "Could not reach Google. Please try again."; }
     } else try {
-      // Connects to the address we checked, so the name cannot point at a private one.
-      const ips = await Deno.resolveDns(m.host, "A");
-      if (!ips.length || ips.some(isPrivateIp)) throw new Error("not a public server");
-      mailer = nodemailer.createTransport({
-        host: ips[0], port: 465, secure: true, tls: { servername: m.host }, auth: { user: m.username, pass: m.password },
-        pool: true, maxConnections: 1, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 12_000,
-      });
-      await mailer.verify();
+      mailer = await openMailbox(m.host, m.username, m.password);
     } catch (e) { problem = explain(e); }
     for (const r of rows) {
       let error: string | null = problem || null;
@@ -223,6 +255,7 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     if (b.action === "write") return reply(200, await write(req, b));
     if (b.action === "send") return reply(200, await send(req, b));
+    if (b.action === "mailbox_save") return reply(200, await mailboxSave(req, b));
     if (b.action === "google_url") return reply(200, await googleUrl(req, b));
     if (b.action === "google_connect") return reply(200, await googleConnect(req, b));
     return reply(400, { error: "Unknown action" });

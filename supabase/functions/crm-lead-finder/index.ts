@@ -2,6 +2,8 @@
 //   { action: "suggest", website }  (a website or one sentence)   -> who to target
 //   { action: "search", jobTitles, industry, location, offer, page } -> people
 //   { action: "contact", company, website?, location, firstName, lastName } -> email / phone
+//   { action: "company_email", id } -> finds the email a company in our database publishes on its
+//       website and keeps it there. The browser only learns whether there is one.
 // People come from Google results for public LinkedIn profiles (Serper). It never
 // opens or signs in to LinkedIn. Nothing is saved here: the page saves what is picked.
 // Secrets: SERPER_API_KEY, KIMI_API_KEY, optional LEAD_FINDER_MODEL.
@@ -23,17 +25,19 @@ class UserError extends Error {}
 const str = (v: unknown, max = 200) => String(v ?? "").trim().slice(0, max);
 
 // Runs a database function as the signed-in user.
-async function rpc(req: Request, fn: string, args: unknown) {
+const rpc = (req: Request, fn: string, args: unknown) =>
+  callDb(fn, args, Deno.env.get("SUPABASE_ANON_KEY")!, req.headers.get("authorization") ?? "");
+const asServer = (fn: string, args: unknown) => {
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  return callDb(fn, args, key, `Bearer ${key}`);
+};
+async function callDb(fn: string, args: unknown, key: string, authorization: string) {
   const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/${fn}`, {
     method: "POST",
-    headers: {
-      apikey: Deno.env.get("SUPABASE_ANON_KEY")!,
-      Authorization: req.headers.get("authorization") ?? "",
-      "Content-Type": "application/json",
-    },
+    headers: { apikey: key, Authorization: authorization, "Content-Type": "application/json" },
     body: JSON.stringify(args),
   });
-  const data = await res.json().catch(() => null);
+  const data = await res.json().catch(() => null); // empty when the function returns nothing
   if (!res.ok) throw new UserError(data?.message || "Could not check your account");
   return data;
 }
@@ -187,6 +191,33 @@ ${JSON.stringify(hits.map((h, i) => ({ i, title: h.title, text: h.snippet })))}`
   };
 }
 
+// The home page and its contact pages, as one text. Empty when the site does not open.
+async function readSite(host: string) {
+  let html = "";
+  try {
+    const home = await openPage(`https://${host}`);
+    html = home.html;
+    const more = await Promise.allSettled(contactLinks(home.html, home.url).map(openPage));
+    for (const m of more) if (m.status === "fulfilled") html += m.value.html;
+  } catch (e) {
+    console.error("contact", host, e);
+  }
+  return html;
+}
+
+// deno-lint-ignore no-explicit-any
+async function companyEmail(req: Request, b: any) {
+  const account = await rpc(req, "crm_current_account_id", {});
+  const d = await asServer("crm_directory_lookup", { p_account: account, p_id: str(b.id, 36) });
+  if (!d) throw new UserError("This company is not available any more.");
+  if (d.found || d.checked || !d.website) return { found: d.found };
+  await rpc(req, "crm_lead_finder_take", { p_units: 1 });
+  const host = d.website.split("/")[0];
+  const c = readContacts(await readSite(host), host, "", "");
+  await asServer("crm_directory_published", { p_id: b.id, p_email: c.company, p_phone: c.phone });
+  return { found: !!c.company };
+}
+
 // deno-lint-ignore no-explicit-any
 async function contact(req: Request, b: any) {
   const site = str(b.website, 200).toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, "").split("/")[0];
@@ -198,16 +229,7 @@ async function contact(req: Request, b: any) {
   const host = site || pickWebsite(company, await google(`${company} ${str(b.location, 100)} official website contact`));
   if (!host) return none;
 
-  let html = "";
-  try {
-    const home = await openPage(`https://${host}`);
-    html = home.html;
-    const more = await Promise.allSettled(contactLinks(home.html, home.url).map(openPage));
-    for (const m of more) if (m.status === "fulfilled") html += m.value.html;
-  } catch (e) {
-    console.error("contact", host, e);
-  }
-  const c = readContacts(html, host, first, last);
+  const c = readContacts(await readSite(host), host, first, last);
   let guess = "";
   const f = first.split(" ")[0].toLowerCase().replace(/[^a-z]/g, ""), l = last.toLowerCase().replace(/[^a-z]/g, "");
   if (!c.personal && f && l) {
@@ -228,6 +250,7 @@ Deno.serve(async (req) => {
     if (b.action === "suggest") return reply(200, await suggest(req, b));
     if (b.action === "search") return reply(200, await search(req, b));
     if (b.action === "contact") return reply(200, await contact(req, b));
+    if (b.action === "company_email") return reply(200, await companyEmail(req, b));
     return reply(400, { error: "Unknown action" });
   } catch (e) {
     if (e instanceof UserError) return reply(400, { error: e.message });

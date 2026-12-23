@@ -1,23 +1,23 @@
-// Find leads, Companies tab: search our own database (crm_directory) by a campaign's
-// keywords and the filters, save matches as leads, and let admins import a CSV file.
+// Find leads, Companies tab: search the CEORE company database by a campaign's keywords
+// and the filters, then write emails. Contact details never reach the browser: a row only
+// says whether there is an email. Only CEORE's own logins can import a CSV file.
 import { useEffect, useState } from "react";
-import { useInvalidate } from "@refinedev/core";
 import { Alert, App, Button, Checkbox, Input, Modal, Select, Space, Table, Tag, Typography, Upload } from "antd";
 import { MailOutlined, UploadOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { supabaseClient } from "../supabaseClient";
 import { parseCsv } from "../pages/leadImport";
-import { callFinder, savedMessage, type Campaign, type Contact } from "./finderApi";
+import { callFinder, type Campaign } from "./finderApi";
 import { WriteEmails } from "./outreach";
 
 const { Text } = Typography;
 
 type Match = {
-  id: string; name: string; website: string; industry: string | null; business_type: string | null; products: string | null;
+  id: string; name: string; industry: string | null; business_type: string | null; products: string | null;
   city: string | null; state: string | null; employees: string | null; turnover: string | null; description: string | null;
-  contact_name: string | null; email: string | null; phone: string | null; consent_source: string | null;
-  consent_on: string | null; matched: string[]; known: boolean; total: number; found?: Contact;
+  email: "agreed" | "published" | "unknown" | "none"; matched: string[]; known: boolean;
 };
+const PAGE = 10;
 
 // Keep these the same as in crm_directory_import.
 const BUSINESS_TYPES = ["Manufacturer", "Distributor", "Retailer", "Service", "Exporter"];
@@ -102,74 +102,53 @@ export const CompanyMatches = ({ campaign, seller, onImported, onDrafted }: {
   campaign: Campaign; seller: { company: string; offer: string }; onImported: () => void; onDrafted: () => void;
 }) => {
   const { message } = App.useApp();
-  const invalidate = useInvalidate();
   const { keywords } = campaign;
   const [filters, setFilters] = useState<Filters>({});
-  const [options, setOptions] = useState<{ total: number; industries: string[]; states: string[] } | null>(null);
+  const [options, setOptions] = useState<{ total: number; can_import: boolean; industries: string[]; states: string[] } | null>(null);
   const [rows, setRows] = useState<Match[]>([]);
+  const [total, setTotal] = useState(0);
+  const [left, setLeft] = useState<number | null>(null); // new companies that can still be opened today
+  // "Show more" belongs to one search, so new keywords or filters start again with one page.
+  const [more, setMore] = useState({ search: "", limit: PAGE });
+  const search = JSON.stringify([keywords, filters]);
+  const limit = more.search === search ? more.limit : PAGE;
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const [busy, setBusy] = useState<"" | "contact" | "save">("");
+  const [busy, setBusy] = useState(false);
   const [writing, setWriting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [imports, setImports] = useState(0);
-  const [isAdmin, setIsAdmin] = useState(false);
 
-  useEffect(() => { supabaseClient.rpc("crm_is_admin").then(({ data }) => setIsAdmin(!!data)); }, []);
   useEffect(() => { supabaseClient.rpc("crm_directory_options").then(({ data }) => setOptions(data)); }, [imports]);
 
-  // Searches again whenever the keywords or a filter change.
+  useEffect(() => { setPicked([]); }, [search]);
+
+  // Searches again whenever the keywords, a filter or the number of rows change.
   useEffect(() => {
     let stale = false;
-    setPicked([]);
-    if (!keywords.length) { setRows([]); setLoading(false); return; }
+    if (!keywords.length) { setRows([]); setTotal(0); setLoading(false); return; }
     setLoading(true);
-    supabaseClient.rpc("crm_directory_search", { p_keywords: keywords, ...filters }).then(({ data, error }) => {
+    supabaseClient.rpc("crm_directory_search", { p_keywords: keywords, p_limit: limit, ...filters }).then(({ data, error }) => {
       if (stale) return;
       if (error) message.error(error.message);
-      setRows(data ?? []); setLoading(false);
+      setRows(data?.rows ?? []); setTotal(data?.total ?? 0); setLeft(data?.left ?? null); setLoading(false);
     });
     return () => { stale = true; };
-  }, [keywords, filters, imports]);
-
-  const run = async (kind: typeof busy, work: () => Promise<void>) => {
-    setBusy(kind);
-    try { await work(); } catch (e: any) { message.error(e?.message || "Something went wrong"); } finally { setBusy(""); }
-  };
+  }, [search, limit, imports]);
 
   const chosen = rows.filter((r) => picked.includes(r.id) && !r.known);
-  const noContact = chosen.filter((r) => !r.email && !r.found && r.website);
+  const recipients = chosen.filter((r) => r.email === "agreed" || r.email === "published");
+  const toCheck = chosen.filter((r) => r.email === "unknown");
 
-  const recipients = chosen.map((r) => ({ id: r.id, name: r.name, email: r.email || r.found?.email || "" })).filter((r) => r.email);
-
-  const findContacts = () =>
-    run("contact", async () => {
-      for (const r of noContact) {
-        const found = await callFinder({ action: "contact", company: r.name, website: r.website });
-        setRows((all) => all.map((x) => (x.id === r.id ? { ...x, found } : x)));
+  const findEmails = async () => {
+    setBusy(true);
+    try {
+      for (const r of toCheck) {
+        const { found } = await callFinder({ action: "company_email", id: r.id });
+        setRows((all) => all.map((x) => (x.id === r.id ? { ...x, email: found ? "published" : "none" } : x)));
       }
-    });
-
-  const save = () =>
-    run("save", async () => {
-      const { data, error } = await supabaseClient.rpc("crm_lead_finder_save", {
-        p_rows: chosen.map((r) => ({
-          external_id: `company:${r.id}`, last_name: r.contact_name || "", company_name: r.name, city: r.city,
-          email: r.email || r.found?.email || null, phone: r.phone || r.found?.phone || null, website: r.website || null,
-          notes: [
-            `Campaign: ${campaign.name}`, `Matched keywords: ${r.matched.join(", ")}`, r.description,
-            r.consent_source ? `Agreed to be contacted: ${r.consent_source}, ${r.consent_on}` : "",
-            !r.email && r.found?.email ? "The email is published on the company's website." : "",
-          ].filter(Boolean).join("\n"),
-        })),
-      });
-      if (error) throw new Error(error.message);
-      const saved = new Set(chosen.map((r) => r.id));
-      setRows((all) => all.map((r) => (saved.has(r.id) ? { ...r, known: true } : r)));
-      setPicked([]);
-      invalidate({ resource: "crm_leads", invalidates: ["list"] });
-      message.success(savedMessage(data));
-    });
+    } catch (e: any) { message.error(e.message); } finally { setBusy(false); }
+  };
 
   const filter = (key: keyof Filters, label: string, values: string[]) => (
     <Select allowClear showSearch placeholder={label} aria-label={label} style={{ width: 165 }} value={filters[key]}
@@ -178,7 +157,6 @@ export const CompanyMatches = ({ campaign, seller, onImported, onDrafted }: {
   const setCity = (v: string) => {
     if (v.trim() !== (filters.p_city ?? "")) setFilters((f) => ({ ...f, p_city: v.trim() || undefined }));
   };
-  const total = rows[0]?.total ?? 0;
 
   return (
     <>
@@ -195,25 +173,23 @@ export const CompanyMatches = ({ campaign, seller, onImported, onDrafted }: {
       <Space wrap style={{ marginBottom: 12 }}>
         <Text strong>{total.toLocaleString("en-IN")} {total === 1 ? "company" : "companies"} found</Text>
         {total > rows.length ? <Text type="secondary">Showing the best {rows.length}</Text> : null}
-        <Button icon={<MailOutlined />} onClick={findContacts} loading={busy === "contact"} disabled={!!busy || !noContact.length}>Find email on website</Button>
-        <Button type="primary" onClick={() => setWriting(true)} disabled={!!busy || !recipients.length}>Write emails {recipients.length || ""}</Button>
-        <Button onClick={save} loading={busy === "save"} disabled={!!busy || !chosen.length}>
-          Save {chosen.length || ""} as lead{chosen.length === 1 ? "" : "s"}
-        </Button>
-        {isAdmin ? <Button icon={<UploadOutlined />} onClick={() => setImporting(true)}>Import companies</Button> : null}
+        <Button type="primary" onClick={() => setWriting(true)} disabled={busy || !recipients.length}>Write emails {recipients.length || ""}</Button>
+        <Button icon={<MailOutlined />} onClick={findEmails} loading={busy} disabled={busy || !toCheck.length}>Look for email {toCheck.length || ""}</Button>
+        {left != null ? <Text type="secondary">{left} new companies left today</Text> : null}
+        {options?.can_import ? <Button icon={<UploadOutlined />} onClick={() => setImporting(true)}>Import companies</Button> : null}
       </Space>
       <Table<Match>
         rowKey="id" dataSource={rows} loading={loading} pagination={false} scroll={{ x: 700 }}
-        locale={{ emptyText: options?.total === 0 ? "Your company database is empty. Import companies to start."
-          : !keywords.length ? "Add search keywords above." : "No matching companies. Try other keywords or remove a filter." }}
+        locale={{ emptyText: options?.total === 0 ? "No companies have been added yet."
+          : !keywords.length ? "Add search keywords above." : total && left === 0 ? "You have opened all your new companies for today. More tomorrow." : "No matching companies. Try other keywords or remove a filter." }}
         rowSelection={{
           selectedRowKeys: picked, onChange: (k) => setPicked(k as string[]), getCheckboxProps: (r) => ({ disabled: r.known }),
         }}
         columns={[
           { title: "Company", width: 170, render: (_, r) => (
             <div>
-              <Space size={6}><Text strong>{r.name}</Text>{r.known ? <Tag color="green">In your CRM</Tag> : null}</Space>
-              <div style={{ fontSize: 12.5, color: "#55596b" }}>{[r.website, r.city, r.state].filter(Boolean).join(" · ") || "—"}</div>
+              <Space size={6}><Text strong>{r.name}</Text>{r.known ? <Tag color="green">In your emails</Tag> : null}</Space>
+              <div style={{ fontSize: 12.5, color: "#55596b" }}>{[r.city, r.state].filter(Boolean).join(" · ") || "—"}</div>
             </div>
           ) },
           { title: "What they do", render: (_, r) => (
@@ -225,19 +201,14 @@ export const CompanyMatches = ({ campaign, seller, onImported, onDrafted }: {
             </div>
           ) },
           { title: "Why it matches", width: 145, render: (_, r) => r.matched.map((m) => <Tag key={m} color="blue">{m}</Tag>) },
-          { title: "Contact", width: 150, render: (_, r) => {
-            const email = r.email || r.found?.email, phone = r.phone || r.found?.phone;
-            return (
-              <div style={{ fontSize: 12.5 }}>
-                {r.contact_name ? <div>{r.contact_name}</div> : null}
-                {email ? <div>{email} <Tag color="green">{r.email ? "agreed" : "published"}</Tag></div> : null}
-                {phone ? <div>{phone}</div> : null}
-                {!email && !phone ? <Text type="secondary">{r.found ? "Nothing published" : "—"}</Text> : null}
-              </div>
-            );
-          } },
+          { title: "Email", width: 130, render: (_, r) =>
+            r.email === "agreed" || r.email === "published" ? <Tag color="green">Available</Tag>
+              : <Text type="secondary" style={{ fontSize: 12.5 }}>{r.email === "unknown" ? "Not checked" : "Not found"}</Text> },
         ]}
       />
+      {total > rows.length && rows.length >= limit && limit < 50 && left ? (
+        <Button block type="dashed" style={{ marginTop: 12 }} loading={loading} onClick={() => setMore({ search, limit: limit + PAGE })}>Show {PAGE} more</Button>
+      ) : null}
       {writing ? <WriteEmails campaign={campaign} seller={seller} recipients={recipients} onClose={() => setWriting(false)} onSaved={onDrafted} /> : null}
       {importing ? <ImportCompanies onClose={() => { setImporting(false); setImports((n) => n + 1); onImported(); }} /> : null}
     </>
