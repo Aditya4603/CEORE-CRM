@@ -1,14 +1,14 @@
 // Find leads, step by step: enter a website (or one sentence), AI reads it and splits
 // the buyers into campaigns, then each campaign searches our own company database
 // (Companies) or public LinkedIn results in Google (People).
-import { useState } from "react";
-import { useNavigate } from "react-router";
-import { App, Button, Card, Col, Input, Row, Select, Space, Steps, Tabs, Typography } from "antd";
-import { ArrowLeftOutlined, ArrowRightOutlined, PlusOutlined } from "@ant-design/icons";
+import { useEffect, useState } from "react";
+import { App, Button, Card, Col, Input, Row, Segmented, Select, Space, Spin, Steps, Tabs, Typography } from "antd";
+import { ArrowRightOutlined, PlusOutlined } from "@ant-design/icons";
 import { supabaseClient } from "../supabaseClient";
 import { CompanyMatches } from "../components/companyMatches";
 import { PeopleMatches } from "../components/peopleMatches";
-import { callFinder, type Campaign } from "../components/finderApi";
+import { OutreachList } from "../components/outreach";
+import { AGENT_NAME, callFinder, type Campaign } from "../components/finderApi";
 
 const { Text, Title, Paragraph } = Typography;
 
@@ -21,7 +21,6 @@ const countFor = async (keywords: string[]): Promise<number | null> => {
 let nextId = 1;
 
 export const LeadFinder = () => {
-  const navigate = useNavigate();
   const { message } = App.useApp();
   const [site, setSite] = useState("");
   const [noSite, setNoSite] = useState(false); // describing the customer instead of giving a website
@@ -39,6 +38,35 @@ export const LeadFinder = () => {
       // Skip the answer if the keywords were changed while we waited.
       setCampaigns((all) => all.map((x) => (x.id === c.id && x.keywords === c.keywords ? { ...x, count } : x)));
     }));
+
+  // The campaigns are saved for this user, so a refresh does not lose them.
+  const [view, setView] = useState<"find" | "emails">("find");
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    supabaseClient.from("crm_finder_plans").select("data").maybeSingle().then(({ data }) => {
+      const saved = data?.data;
+      if (saved?.campaigns?.length) {
+        const list: Campaign[] = saved.campaigns.map((c: any) => ({ ...c, id: nextId++, count: null }));
+        setProfile(saved.profile);
+        setCampaigns(list);
+        setOpenId(list[0].id);
+        setPhase("ready");
+        recount(list);
+      }
+      setLoaded(true);
+    });
+  }, []);
+  const plan = JSON.stringify({ profile, campaigns: campaigns.map(({ id: _id, count: _count, ...c }) => c) });
+  useEffect(() => {
+    if (!loaded || !campaigns.length) return;
+    const timer = setTimeout(async () => {
+      const { data } = await supabaseClient.auth.getSession();
+      if (!data.session) return;
+      await supabaseClient.from("crm_finder_plans")
+        .upsert({ user_id: data.session.user.id, data: JSON.parse(plan), updated_at: new Date().toISOString() });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [plan, loaded]);
 
   const start = async () => {
     setPhase("reading");
@@ -76,17 +104,17 @@ export const LeadFinder = () => {
 
   return (
     <div>
-      <Space align="center" style={{ marginBottom: 12 }}>
-        <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate("/leads")} aria-label="Back to leads" />
-        <Title level={4} style={{ margin: 0 }}>Find leads</Title>
-      </Space>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", marginBottom: 12 }}>
+        <Title level={4} style={{ margin: 0 }}>{AGENT_NAME}</Title>
+        <Segmented value={view} onChange={setView} options={[{ value: "find", label: "Campaigns" }, { value: "emails", label: "Emails" }]} />
+      </div>
 
       <Card style={{ marginBottom: 16 }}>
-        <Steps size="small" current={phase === "start" || reading ? 0 : phase === "counting" ? 1 : 2}
-          items={[{ title: "Your company" }, { title: "Campaigns" }, { title: "Companies" }]} />
+        <Steps size="small" current={view === "emails" ? 3 : phase === "start" || reading ? 0 : phase === "counting" ? 1 : 2}
+          items={[{ title: "Your company" }, { title: "Campaigns" }, { title: "Companies" }, { title: "Emails" }]} />
       </Card>
 
-      {!open || phase === "start" || reading ? (
+      {view === "emails" ? <OutreachList /> : !loaded ? <Spin style={{ display: "block", margin: "80px auto" }} /> : !open || phase === "start" || reading ? (
         <Card>
           <div style={{ maxWidth: 620, margin: "32px auto", textAlign: "center" }}>
             <Title level={2} style={{ marginTop: 0 }}>Find new customers</Title>
@@ -139,7 +167,7 @@ export const LeadFinder = () => {
               <Select mode="tags" open={false} suffixIcon={null} tokenSeparators={[","]} maxCount={20} style={{ width: "100%" }} aria-label="Search keywords"
                 value={open.keywords} onChange={(k) => setKeywords(open, k)} placeholder="food manufacturer, snacks, packaging" />
               <Tabs key={open.id} style={{ marginTop: 12 }} items={[
-                { key: "companies", label: "Companies", children: <CompanyMatches campaign={open} onImported={() => recount(campaigns)} /> },
+                { key: "companies", label: "Companies", children: <CompanyMatches campaign={open} seller={profile} onDrafted={() => setView("emails")}onImported={() => recount(campaigns)} /> },
                 { key: "people", label: "People", children: <PeopleMatches campaign={open} offer={profile.offer} /> },
               ]} />
             </Card>

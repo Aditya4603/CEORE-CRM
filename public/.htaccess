@@ -10,6 +10,10 @@
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
+  # A missing app file is a real 404. Sending index.html instead would let the
+  # CDN store a web page under the app file's name.
+  RewriteRule ^assets/ - [R=404,L]
+
   # Everything else -> index.html (React Router handles the route)
   RewriteRule ^ index.html [L]
 </IfModule>

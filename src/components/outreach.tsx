@@ -1,0 +1,259 @@
+// Find leads, emails: connect the company's mailbox, write one email per campaign,
+// then approve, send and record the answers. Nothing is sent without a click here.
+import { useEffect, useState } from "react";
+import { useInvalidate } from "@refinedev/core";
+import { Link } from "react-router";
+import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from "antd";
+import { MailOutlined, RobotOutlined, SettingOutlined } from "@ant-design/icons";
+import dayjs from "dayjs";
+import { supabaseClient } from "../supabaseClient";
+import { callOutreach, type Campaign } from "./finderApi";
+
+const { Text, Paragraph } = Typography;
+
+const rpc = async (fn: string, args?: Record<string, unknown>) => {
+  const { data, error } = await supabaseClient.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data;
+};
+
+// ---- Write emails for the chosen companies ------------------------------------
+export type Recipient = { id: string; name: string; email: string };
+
+export const WriteEmails = ({ campaign, seller, recipients, onClose, onSaved }: {
+  campaign: Campaign; seller: { company: string; offer: string }; recipients: Recipient[]; onClose: () => void; onSaved: () => void;
+}) => {
+  const { message } = App.useApp();
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState<"" | "write" | "save">("");
+  const fill = (text: string, name: string) => text.split("{{company}}").join(name);
+
+  const run = async (kind: typeof busy, work: () => Promise<void>) => {
+    setBusy(kind);
+    try { await work(); } catch (e: any) { message.error(e.message); } finally { setBusy(""); }
+  };
+  const write = () => run("write", async () => {
+    const r = await callOutreach({ action: "write", campaign: campaign.name, why: campaign.why, ...seller });
+    setSubject(r.subject); setBody(r.body);
+  });
+  const save = () => run("save", async () => {
+    const r = await rpc("crm_outreach_draft", {
+      p_campaign: campaign.name,
+      p_rows: recipients.map((c) => ({ directory_id: c.id, email: c.email, subject: fill(subject, c.name), body: fill(body, c.name) })),
+    });
+    message.success(`${r.created} draft${r.created === 1 ? "" : "s"} saved${r.skipped ? `. ${r.skipped} skipped: already emailed or unsubscribed` : ""}. Nothing is sent yet.`);
+    onSaved();
+  });
+
+  return (
+    <Modal open width={680} title={`Email ${recipients.length} ${recipients.length === 1 ? "company" : "companies"}`} onCancel={onClose}
+      okText="Save drafts" onOk={save} confirmLoading={busy === "save"} okButtonProps={{ disabled: !!busy || !subject.trim() || !body.trim() }}>
+      <Space orientation="vertical" style={{ width: "100%" }}>
+        <Button icon={<RobotOutlined />} onClick={write} loading={busy === "write"} disabled={!!busy}>{body ? "Write again with AI" : "Write with AI"}</Button>
+        <Input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} placeholder="Subject" aria-label="Subject" />
+        <Input.TextArea value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} rows={10} aria-label="Message"
+          placeholder={"Hello {{company}} team,\n\n…"} />
+        <Text type="secondary">{"{{company}}"} becomes each company's name. Your name, address and an unsubscribe link are added under every email.</Text>
+        {body ? (
+          <Card size="small" title={`Preview: ${recipients[0].name}`}>
+            <Text strong>{fill(subject, recipients[0].name)}</Text>
+            <Paragraph style={{ whiteSpace: "pre-wrap", margin: "8px 0 0" }}>{fill(body, recipients[0].name)}</Paragraph>
+          </Card>
+        ) : null}
+      </Space>
+    </Modal>
+  );
+};
+
+// ---- Mailbox --------------------------------------------------------------------
+type Mailbox = { from_name: string; from_email: string; host: string; username: string; address: string; daily_limit: number; used_today: number };
+
+const MailboxForm = ({ mailbox, onClose }: { mailbox: Mailbox | null; onClose: () => void }) => {
+  const { message } = App.useApp();
+  const [form] = Form.useForm();
+  const [busy, setBusy] = useState(false);
+  const run = async (work: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try { await work(); message.success(done); onClose(); } catch (e: any) { message.error(e.message); } finally { setBusy(false); }
+  };
+  const save = (v: any) => run(() => rpc("crm_mailbox_save", {
+    p_from_name: v.from_name, p_from_email: v.from_email, p_host: v.host, p_username: v.username, p_password: v.password || "",
+    p_address: v.address, p_daily_limit: v.daily_limit,
+  }), "Mailbox saved");
+  const need = [{ required: true, message: "Required" }];
+  return (
+    <Modal open title="Your mailbox" onCancel={onClose} okText="Save" onOk={form.submit} confirmLoading={busy}
+      footer={(buttons) => (
+        <Space style={{ width: "100%", justifyContent: "flex-end" }}>
+          {mailbox ? (
+            <Popconfirm title="Remove this mailbox?" description="Emails cannot be sent until you connect one again." okText="Remove"
+              onConfirm={() => run(() => rpc("crm_mailbox_remove"), "Mailbox removed")}>
+              <Button danger disabled={busy}>Remove</Button>
+            </Popconfirm>
+          ) : null}
+          {buttons}
+        </Space>
+      )}>
+      <Form form={form} layout="vertical" onFinish={save} initialValues={mailbox ?? { daily_limit: 20 }}>
+        <Form.Item name="from_name" label="Sender name" rules={need}><Input maxLength={100} placeholder="Priya from ABC Foods" /></Form.Item>
+        <Form.Item name="from_email" label="Sender email" rules={[...need, { type: "email", message: "Enter an email address" }]}><Input placeholder="sales@yourcompany.com" /></Form.Item>
+        <Form.Item name="host" label="Mail server (SMTP)" rules={need} extra="Uses port 465 (SSL). Gmail: smtp.gmail.com. Zoho India: smtp.zoho.in. Hostinger: smtp.hostinger.com.">
+          <Input placeholder="smtp.gmail.com" />
+        </Form.Item>
+        <Form.Item name="username" label="Username" rules={need}><Input autoComplete="off" placeholder="Usually your email address" /></Form.Item>
+        <Form.Item name="password" label="Password" rules={mailbox ? [] : need}
+          extra="Gmail and Zoho need an app password, not your normal one. It is stored encrypted and never shown again.">
+          <Input.Password autoComplete="new-password" placeholder={mailbox ? "Leave empty to keep the saved one" : ""} />
+        </Form.Item>
+        <Form.Item name="address" label="Business postal address" rules={need} extra="Shown under every email, so people know who is writing.">
+          <Input.TextArea rows={2} maxLength={300} />
+        </Form.Item>
+        <Form.Item name="daily_limit" label="Emails per day" rules={need} extra="Start low. Sending too many too soon puts your mailbox in spam.">
+          <InputNumber min={1} max={100} precision={0} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+};
+
+// ---- Outreach list --------------------------------------------------------------
+type Email = {
+  id: string; company_name: string; campaign: string; to_email: string; email_source: string; subject: string; body: string;
+  status: string; error: string | null; lead_id: string | null; sent_at: string | null;
+};
+const STATUS: Record<string, { label: string; color?: string }> = {
+  draft: { label: "Draft" }, approved: { label: "Not confirmed", color: "orange" }, sending: { label: "Not confirmed", color: "orange" },
+  sent: { label: "Sent", color: "blue" }, failed: { label: "Failed", color: "red" }, interested: { label: "Interested", color: "green" },
+  not_interested: { label: "Not interested" }, unsubscribed: { label: "Unsubscribed", color: "volcano" },
+};
+const unsent = (e: Email) => e.status === "draft" || e.status === "failed";
+
+export const OutreachList = () => {
+  const { message, modal } = App.useApp();
+  const invalidate = useInvalidate();
+  const [emails, setEmails] = useState<Email[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [mailbox, setMailbox] = useState<Mailbox | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [filter, setFilter] = useState<string>();
+  const [editing, setEditing] = useState<Email | null>(null);
+  const [settings, setSettings] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    const [list, box] = await Promise.all([
+      supabaseClient.from("crm_outreach")
+        .select("id, company_name, campaign, to_email, email_source, subject, body, status, error, lead_id, sent_at")
+        .order("created_at", { ascending: false }).limit(500),
+      supabaseClient.rpc("crm_mailbox_get"),
+    ]);
+    if (list.error || box.error) message.error((list.error ?? box.error)!.message);
+    setEmails((list.data as Email[]) ?? []); setMailbox(box.data ?? null); setLoading(false);
+  };
+  useEffect(() => { load(); supabaseClient.rpc("crm_is_admin").then(({ data }) => setIsAdmin(!!data)); }, []);
+
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    try { await work(); } catch (e: any) { message.error(e.message); }
+    await load(); setBusy(false);
+  };
+
+  const chosen = emails.filter((e) => picked.includes(e.id) && unsent(e));
+  const left = mailbox ? Math.max(mailbox.daily_limit - mailbox.used_today, 0) : 0;
+
+  const send = () => modal.confirm({
+    title: `Send ${chosen.length} email${chosen.length === 1 ? "" : "s"} now?`,
+    content: `They go out from ${mailbox!.from_email} and cannot be taken back.`,
+    okText: "Send",
+    onOk: () => run(async () => {
+      const r = { sent: 0, failed: 0, skipped: 0, problem: "" };
+      for (let i = 0; i < chosen.length && !r.problem; i += 10) {
+        const x = await callOutreach({ action: "send", ids: chosen.slice(i, i + 10).map((e) => e.id) });
+        r.sent += x.sent; r.failed += x.failed; r.skipped += x.skipped; r.problem = x.problem;
+      }
+      setPicked([]);
+      const text = [`${r.sent} sent`, r.failed && `${r.failed} failed`, r.skipped && `${r.skipped} skipped`, r.problem].filter(Boolean).join(". ");
+      if (r.failed) message.error(text, 8); else message.success(text);
+    }),
+  });
+
+  const answer = (e: Email, value: string) => run(async () => {
+    await rpc("crm_outreach_answer", { p_id: e.id, p_answer: value });
+    if (value === "interested") {
+      invalidate({ resource: "crm_leads", invalidates: ["list"] });
+      message.success(`${e.company_name} is now a lead`);
+    }
+  });
+
+  return (
+    <Card>
+      {!loading && !mailbox ? (
+        <Alert type="info" showIcon style={{ marginBottom: 16 }} title="Connect your mailbox to send emails"
+          description={isAdmin ? "Emails go out from your own address, and replies come back to it." : "Ask your company admin to connect it."} />
+      ) : null}
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Button type="primary" icon={<MailOutlined />} onClick={send} loading={busy} disabled={!mailbox || !chosen.length || chosen.length > left}>
+          Approve and send {chosen.length || ""}
+        </Button>
+        <Popconfirm title="Delete these drafts?" onConfirm={() => run(async () => { await rpc("crm_outreach_discard", { p_ids: chosen.map((e) => e.id) }); setPicked([]); })}>
+          <Button disabled={busy || !chosen.length}>Delete drafts</Button>
+        </Popconfirm>
+        <Select allowClear placeholder="All statuses" aria-label="Status" style={{ width: 160 }} value={filter} onChange={setFilter}
+          options={["draft", "sent", "failed", "interested", "not_interested", "unsubscribed"].map((s) => ({ value: s, label: STATUS[s].label }))} />
+        {isAdmin ? <Button icon={<SettingOutlined />} onClick={() => setSettings(true)}>{mailbox ? "Mailbox" : "Connect mailbox"}</Button> : null}
+        {mailbox ? <Text type={chosen.length > left ? "danger" : "secondary"}>{left} of {mailbox.daily_limit} emails left today</Text> : null}
+      </Space>
+      <Table<Email>
+        rowKey="id" dataSource={emails.filter((e) => !filter || e.status === filter)} loading={loading} scroll={{ x: 760 }}
+        pagination={{ pageSize: 20, hideOnSinglePage: true }}
+        locale={{ emptyText: "No emails yet. Choose companies in a campaign, then click Write emails." }}
+        rowSelection={{ selectedRowKeys: picked, onChange: (k) => setPicked(k as string[]), getCheckboxProps: (e) => ({ disabled: !unsent(e) }) }}
+        columns={[
+          { title: "Company", width: 210, render: (_, e) => (
+            <div><Text strong>{e.company_name}</Text><div style={{ fontSize: 12.5, color: "#55596b" }}>{e.to_email}</div></div>
+          ) },
+          { title: "Email", render: (_, e) => (
+            <div><Button type="link" style={{ padding: 0, height: "auto", whiteSpace: "normal", textAlign: "left" }} onClick={() => setEditing(e)}>{e.subject}</Button>
+              <div style={{ fontSize: 12.5, color: "#868e96" }}>{e.campaign}</div></div>
+          ) },
+          { title: "Status", width: 170, render: (_, e) => (
+            <div><Tag color={STATUS[e.status].color}>{STATUS[e.status].label}</Tag>
+              {e.sent_at ? <div style={{ fontSize: 12.5, color: "#868e96" }}>{dayjs(e.sent_at).format("D MMM, h:mm A")}</div> : null}
+              {e.error ? <div style={{ fontSize: 12.5 }}>{e.error}</div> : null}
+              {STATUS[e.status].label === "Not confirmed" ? <div style={{ fontSize: 12.5 }}>Check your Sent folder.</div> : null}</div>
+          ) },
+          { title: "Their reply", width: 190, render: (_, e) =>
+            e.lead_id ? <Link to={`/leads/show/${e.lead_id}`}>Open lead</Link>
+              : e.status === "sent" || e.status === "not_interested" ? (
+                <Select size="small" style={{ width: 170 }} placeholder="Add their answer" aria-label={`Answer from ${e.company_name}`} disabled={busy}
+                  value={e.status === "sent" ? undefined : e.status} onChange={(v) => answer(e, v)}
+                  options={[{ value: "interested", label: "Interested" }, { value: "not_interested", label: "Not interested" }, { value: "unsubscribed", label: "Asked to stop" }]} />
+              ) : null },
+        ]}
+      />
+      {settings ? <MailboxForm mailbox={mailbox} onClose={() => { setSettings(false); load(); }} /> : null}
+      {editing ? <EditEmail email={editing} onClose={() => { setEditing(null); load(); }} /> : null}
+    </Card>
+  );
+};
+
+const EditEmail = ({ email, onClose }: { email: Email; onClose: () => void }) => {
+  const { message } = App.useApp();
+  const [subject, setSubject] = useState(email.subject);
+  const [body, setBody] = useState(email.body);
+  const locked = !unsent(email);
+  const save = async () => {
+    try { await rpc("crm_outreach_edit", { p_id: email.id, p_subject: subject, p_body: body }); onClose(); } catch (e: any) { message.error(e.message); }
+  };
+  return (
+    <Modal open width={680} title={`To ${email.to_email}`} onCancel={onClose} onOk={locked ? onClose : save} okText={locked ? "Close" : "Save"}
+      cancelButtonProps={{ style: locked ? { display: "none" } : undefined }}>
+      <Space orientation="vertical" style={{ width: "100%" }}>
+        <Input value={subject} readOnly={locked} onChange={(e) => setSubject(e.target.value)} maxLength={200} aria-label="Subject" />
+        <Input.TextArea value={body} readOnly={locked} onChange={(e) => setBody(e.target.value)} maxLength={5000} rows={12} aria-label="Message" />
+      </Space>
+    </Modal>
+  );
+};

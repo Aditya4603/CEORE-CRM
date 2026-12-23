@@ -27,7 +27,6 @@ import {
   ApiOutlined,
   EllipsisOutlined,
   FormOutlined,
-  SearchOutlined,
 } from "@ant-design/icons";
 import { useState } from "react";
 import dayjs from "dayjs";
@@ -55,7 +54,6 @@ export const LeadList = () => {
       title="Leads"
       headerButtons={({ defaultButtons }) => (
         <>
-          <Button icon={<SearchOutlined />} onClick={() => navigate("/leads/find")}>Find leads</Button>
           <Dropdown
             trigger={["click"]}
             menu={{

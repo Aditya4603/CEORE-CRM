@@ -16,6 +16,7 @@ import {
   CarryOutOutlined,
   FunnelPlotOutlined,
   SettingOutlined,
+  AimOutlined,
 } from "@ant-design/icons";
 import { ConfigProvider, App as AntdApp } from "antd";
 import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router";
@@ -30,6 +31,7 @@ import { dataProvider } from "./providers/dataProvider";
 import { coreTheme } from "./theme";
 import { Header } from "./components/Header";
 import { ErrorBoundary } from "./components/feedback";
+import { AGENT_NAME } from "./components/finderApi";
 import {
   Dashboard,
   Login,
@@ -133,6 +135,11 @@ function App() {
                 list: "/",
                 meta: { label: "Dashboard", icon: <DashboardOutlined /> },
               },
+              {
+                name: "agent",
+                list: "/agent",
+                meta: { label: AGENT_NAME, icon: <AimOutlined /> },
+              },
               resource("crm_leads", "leads", "Leads", <FunnelPlotOutlined />),
               resource("crm_organizations", "organizations", "Companies", <TeamOutlined />),
               resource("crm_contacts", "contacts", "Contacts", <ContactsOutlined />),
@@ -162,13 +169,14 @@ function App() {
                 }
               >
                 <Route index element={<Dashboard />} />
+                <Route path="/agent" element={<LeadFinder />} />
 
                 <Route path="/leads">
                   <Route index element={<LeadList />} />
                   <Route path="create" element={<LeadCreate />} />
                   <Route path="import" element={<LeadImport />} />
                   <Route path="webhook" element={<LeadWebhook />} />
-                  <Route path="find" element={<LeadFinder />} />
+                  <Route path="find" element={<Navigate to="/agent" replace />} />
                   <Route path="edit/:id" element={<LeadEdit />} />
                   <Route path="show/:id" element={<LeadShow />} />
                 </Route>

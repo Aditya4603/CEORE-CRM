@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Unsubscribe</title>
+    <style>
+      body { font-family: system-ui, sans-serif; color: #1f2333; background: #f4f5f7; margin: 0; padding: 48px 16px; }
+      main { max-width: 420px; margin: auto; background: #fff; border-radius: 12px; padding: 32px; text-align: center; }
+      button { font: inherit; color: #fff; background: #3b5bdb; border: 0; border-radius: 8px; padding: 12px 24px; cursor: pointer; }
+      button:disabled { opacity: 0.6; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Stop these emails?</h1>
+      <p id="text" role="status">This company will not email you again.</p>
+      <button id="stop" type="button">Unsubscribe</button>
+    </main>
+    <script type="module" src="/src/webform/unsubscribe.ts"></script>
+  </body>
+</html>

@@ -8,6 +8,7 @@ import dayjs from "dayjs";
 import { supabaseClient } from "../supabaseClient";
 import { parseCsv } from "../pages/leadImport";
 import { callFinder, savedMessage, type Campaign, type Contact } from "./finderApi";
+import { WriteEmails } from "./outreach";
 
 const { Text } = Typography;
 
@@ -97,7 +98,9 @@ const ImportCompanies = ({ onClose }: { onClose: () => void }) => {
 
 type Filters = { p_industry?: string; p_business_type?: string; p_state?: string; p_employees?: string; p_turnover?: string; p_city?: string };
 
-export const CompanyMatches = ({ campaign, onImported }: { campaign: Campaign; onImported: () => void }) => {
+export const CompanyMatches = ({ campaign, seller, onImported, onDrafted }: {
+  campaign: Campaign; seller: { company: string; offer: string }; onImported: () => void; onDrafted: () => void;
+}) => {
   const { message } = App.useApp();
   const invalidate = useInvalidate();
   const { keywords } = campaign;
@@ -107,6 +110,7 @@ export const CompanyMatches = ({ campaign, onImported }: { campaign: Campaign; o
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState<"" | "contact" | "save">("");
+  const [writing, setWriting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [imports, setImports] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -135,6 +139,8 @@ export const CompanyMatches = ({ campaign, onImported }: { campaign: Campaign; o
 
   const chosen = rows.filter((r) => picked.includes(r.id) && !r.known);
   const noContact = chosen.filter((r) => !r.email && !r.found && r.website);
+
+  const recipients = chosen.map((r) => ({ id: r.id, name: r.name, email: r.email || r.found?.email || "" })).filter((r) => r.email);
 
   const findContacts = () =>
     run("contact", async () => {
@@ -190,7 +196,8 @@ export const CompanyMatches = ({ campaign, onImported }: { campaign: Campaign; o
         <Text strong>{total.toLocaleString("en-IN")} {total === 1 ? "company" : "companies"} found</Text>
         {total > rows.length ? <Text type="secondary">Showing the best {rows.length}</Text> : null}
         <Button icon={<MailOutlined />} onClick={findContacts} loading={busy === "contact"} disabled={!!busy || !noContact.length}>Find email on website</Button>
-        <Button type="primary" onClick={save} loading={busy === "save"} disabled={!!busy || !chosen.length}>
+        <Button type="primary" onClick={() => setWriting(true)} disabled={!!busy || !recipients.length}>Write emails {recipients.length || ""}</Button>
+        <Button onClick={save} loading={busy === "save"} disabled={!!busy || !chosen.length}>
           Save {chosen.length || ""} as lead{chosen.length === 1 ? "" : "s"}
         </Button>
         {isAdmin ? <Button icon={<UploadOutlined />} onClick={() => setImporting(true)}>Import companies</Button> : null}
@@ -231,6 +238,7 @@ export const CompanyMatches = ({ campaign, onImported }: { campaign: Campaign; o
           } },
         ]}
       />
+      {writing ? <WriteEmails campaign={campaign} seller={seller} recipients={recipients} onClose={() => setWriting(false)} onSaved={onDrafted} /> : null}
       {importing ? <ImportCompanies onClose={() => { setImporting(false); setImports((n) => n + 1); onImported(); }} /> : null}
     </>
   );
