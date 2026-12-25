@@ -1,17 +1,19 @@
-// Import leads from a Zoho (or other CRM) CSV export.
+// Import leads, companies, contacts or deals from a Zoho (or other CRM) CSV export.
 // 1. Pick file -> 2. Map columns (auto-matched) -> 3. Import in batches.
+// Contacts and deals are linked to companies by Zoho id, then by name, so the
+// order is companies -> contacts -> deals.
 // Columns that aren't built-in become company fields (cf_*, stored in
-// custom_fields) so every value in the export is kept and shown on the lead.
-// Re-importing the same file updates leads by their Zoho "Record Id".
+// custom_fields) so every value in the export is kept and shown on the record.
+// Re-importing the same file updates records by their Zoho "Record Id".
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useInvalidate } from "@refinedev/core";
 import { Alert, Button, Card, Progress, Select, Space, Table, Typography, Upload } from "antd";
-import { InboxOutlined } from "@ant-design/icons";
+import { InboxOutlined, UploadOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { supabaseClient } from "../supabaseClient";
 import { getAccountContext } from "../identity";
-import { useModuleFields, useMembers, type FieldDef } from "../components/fieldForm";
+import { useModuleFields, useMembers, usePipelines, type FieldDef } from "../components/fieldForm";
 
 const BATCH = 500;
 const NEW = "__new__";
@@ -45,27 +47,73 @@ export function parseCsv(text: string): string[][] {
 }
 
 // ---- Column matching -----------------------------------------------------
-// Zoho export names -> built-in lead columns (others match by field label).
-const ALIASES: Record<string, string> = {
-  "record id": "external_id",
-  "lead owner": OWNER,
-  company: "company_name",
-  "lead source": "source",
-  "lead status": "status",
-  "created time": "created_at",
-  description: "notes",
-  designation: "title",
-  "email secondary": "secondary_email",
+type ModuleApi = "leads" | "organizations" | "contacts" | "deals";
+// Links to other records, resolved by the database (crm_import_records).
+const LINKS: Record<string, string> = {
+  org_name: "Company (match by name)",
+  org_external_id: "Company Record Id",
+  contact_name: "Contact (match by name)",
+  contact_external_id: "Contact Record Id",
 };
+const COMPANY_LINK = {
+  "account name": "org_name", "company name": "org_name", company: "org_name",
+  "account name.id": "org_external_id", "company name.id": "org_external_id",
+};
+// Zoho export names -> built-in columns (others match by field label).
+// hidden: fields that can't be filled from a column (links, set by the pipeline).
+const MODULES: Record<ModuleApi, {
+  path: string; resource: string; plural: string; zoho: string;
+  aliases: Record<string, string>; links: string[]; ignore: string[]; hidden: string[];
+}> = {
+  leads: {
+    path: "/leads", resource: "crm_leads", plural: "leads", zoho: "Leads", links: [], ignore: ["lead name"], hidden: [],
+    aliases: {
+      "lead owner": OWNER, company: "company_name", "lead source": "source", "lead status": "status",
+      description: "notes", designation: "title", "email secondary": "secondary_email",
+    },
+  },
+  organizations: {
+    path: "/organizations", resource: "crm_organizations", plural: "companies", zoho: "Accounts", links: [], ignore: [], hidden: [],
+    aliases: {
+      "account owner": OWNER, "company owner": OWNER, "account name": "name", employees: "size_band",
+      "billing street": "address", "billing city": "city", "billing state": "state", "billing country": "country",
+    },
+  },
+  contacts: {
+    path: "/contacts", resource: "crm_contacts", plural: "contacts", zoho: "Contacts",
+    links: ["org_name", "org_external_id"], ignore: ["contact name", "full name"], hidden: ["organization_id"],
+    aliases: { "contact owner": OWNER, designation: "title", ...COMPANY_LINK },
+  },
+  deals: {
+    path: "/deals", resource: "crm_deals", plural: "deals", zoho: "Deals",
+    links: Object.keys(LINKS), ignore: [], hidden: ["organization_id", "primary_contact_id", "pipeline_id", "status"],
+    aliases: {
+      "deal owner": OWNER, "reason for loss": "lost_reason", ...COMPANY_LINK,
+      "contact name": "contact_name", contact: "contact_name", "contact name.id": "contact_external_id",
+    },
+  },
+};
+const ALIASES: Record<string, string> = { "record id": "external_id", "created time": "created_at" };
 // Zoho bookkeeping columns we don't keep (our CRM tracks these itself).
 const IGNORE = new Set([
-  "lead name", "created by", "modified by", "modified time", "exchange rate",
+  "created by", "modified by", "modified time", "exchange rate",
   "change log time", "is converted", "locked",
 ]);
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
 const DATETIME_RE = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// Exports in the user's own format, e.g. 25/12/2025 or 12-25-2025 04:30 PM.
+const LOCAL_DATE_RE = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(\s.*)?$/;
+// Day first unless some value in the column can only be month first.
+const isMonthFirst = (values: string[]) => values.some((v) => Number(LOCAL_DATE_RE.exec(v)?.[2]) > 12);
+function parseDate(v: string, monthFirst: boolean) {
+  const m = LOCAL_DATE_RE.exec(v);
+  if (!m) return dayjs(v);
+  const [day, month] = monthFirst ? [m[2], m[1]] : [m[1], m[2]];
+  if (Number(month) > 12) return dayjs("");
+  return dayjs(`${m[3]}/${month}/${day}${m[4] ?? ""}`);
+}
 function inferType(values: string[]): string {
   const vs = values.filter(Boolean);
   if (vs.length && vs.every((v) => DATETIME_RE.test(v))) return "datetime";
@@ -85,7 +133,7 @@ function slug(label: string, taken: Set<string>) {
 type Col = { index: number; header: string; filled: number; sample: string; target: string; type: string };
 
 // Turn one CSV cell into the value stored for its target field.
-function convert(v: string, type: string): any {
+function convert(v: string, type: string, monthFirst: boolean): any {
   if (v === "") return undefined;
   switch (type) {
     case "number": {
@@ -95,30 +143,40 @@ function convert(v: string, type: string): any {
     case "decimal":
     case "currency":
     case "percent": {
-      const n = Number(v.replace(/,/g, ""));
+      const n = Number(v.replace(/^[^\d-]+|[%\s]+$|,/g, "")); // "₹ 1,50,000", "25%"
       return Number.isFinite(n) ? n : undefined;
     }
     case "checkbox":
       return /^(true|yes|1)$/i.test(v);
     case "datetime":
-      return dayjs(v).isValid() ? dayjs(v).toISOString() : undefined;
+      return parseDate(v, monthFirst).isValid() ? parseDate(v, monthFirst).toISOString() : undefined;
     case "date":
-      return dayjs(v).isValid() ? dayjs(v).format("YYYY-MM-DD") : undefined;
+      return parseDate(v, monthFirst).isValid() ? parseDate(v, monthFirst).format("YYYY-MM-DD") : undefined;
     default:
       return v;
   }
 }
 
-export const LeadImport = () => {
+export const ImportButton = ({ moduleApi }: { moduleApi: ModuleApi }) => {
+  const navigate = useNavigate();
+  const m = MODULES[moduleApi];
+  return <Button icon={<UploadOutlined />} onClick={() => navigate(`${m.path}/import`)}>Import {m.plural}</Button>;
+};
+
+export const RecordImport = ({ moduleApi }: { moduleApi: ModuleApi }) => {
+  const mod = MODULES[moduleApi];
   const navigate = useNavigate();
   const invalidate = useInvalidate();
-  const { module, fields: visibleFields, isLoading } = useModuleFields("leads");
+  const { module, fields: visibleFields, isLoading } = useModuleFields(moduleApi);
   const members = useMembers();
+  const { pipelines, stages } = usePipelines();
+  const [pipelineId, setPipelineId] = useState<string>();
+  const [stageMap, setStageMap] = useState<Record<string, string>>({}); // stage in file -> our stage
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<string[][]>([]);
   const [cols, setCols] = useState<Col[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [result, setResult] = useState<{ inserted: number; updated: number; fieldsAdded: number } | null>(null);
+  const [result, setResult] = useState<{ inserted: number; updated: number; fieldsAdded: number; noCompany: number; noContact: number } | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
 
@@ -140,8 +198,9 @@ export const LeadImport = () => {
         // Zoho fills untouched number/checkbox columns with 0/false: count those as empty.
         const filled = values.filter((v) => v !== "" && v !== "0" && v.toLowerCase() !== "false").length;
         const key = norm(h);
-        let target = ALIASES[key] ?? byLabel.get(key) ?? (byApi.has(key) ? key : NEW);
-        if (filled === 0 || IGNORE.has(key) || key.endsWith(".id")) target = SKIP;
+        let target = mod.aliases[key] ?? ALIASES[key] ?? byLabel.get(key) ?? (byApi.has(key) ? key : NEW);
+        if (mod.hidden.includes(target)) target = NEW;
+        if (filled === 0 || IGNORE.has(key) || mod.ignore.includes(key) || (key.endsWith(".id") && !mod.aliases[key])) target = SKIP;
         if (target !== NEW && target !== SKIP) {
           if (used.has(target)) target = SKIP; // one column per field
           else used.add(target);
@@ -150,6 +209,23 @@ export const LeadImport = () => {
       }),
     );
   };
+
+  // Deals: every stage in the file must become a stage of the chosen pipeline.
+  const pipeline: string | undefined = pipelineId ?? pipelines.find((p) => p.is_default)?.id ?? pipelines[0]?.id;
+  const pipelineStages = stages.filter((s) => s.pipeline_id === pipeline);
+  const stageCol = moduleApi === "deals" ? cols.find((c) => c.target === "stage") : undefined;
+  const fileStages = useMemo(
+    () => (stageCol ? [...new Set(rows.map((r) => (r[stageCol.index] ?? "").trim()).filter(Boolean))] : []),
+    [stageCol, rows],
+  );
+  const stageFor = (name: string): string | undefined => {
+    if (pipelineStages.some((s) => s.value === stageMap[name])) return stageMap[name];
+    const key = norm(name);
+    const same = pipelineStages.find((s) => norm(s.label) === key || s.value === key);
+    const kind = /^closed[ -]*won$/.test(key) ? "won" : /^closed[ -]*lost/.test(key) ? "lost" : "";
+    return (same ?? pipelineStages.find((s) => s.kind === kind))?.value;
+  };
+  const stagesMissing = fileStages.filter((s) => !stageFor(s)).length;
 
   const run = async () => {
     setRunning(true); setError(""); setResult(null);
@@ -182,21 +258,25 @@ export const LeadImport = () => {
             const nf = toCreate[newCols.indexOf(c)];
             return { c, api: nf.api_name, type: nf.field_type, system: false };
           }
-          if (c.target === OWNER || c.target === "external_id" || c.target === "created_at")
+          if (c.target === OWNER || c.target in LINKS || c.target === "external_id" || c.target === "created_at")
             return { c, api: c.target, type: c.target === "created_at" ? "datetime" : "text", system: true };
           const f = byApi.get(c.target)!;
           return { c, api: f.api_name, type: f.field_type, system: f.is_system };
         });
+
+      const monthFirst = new Map(mapped.map((m) => [m, isMonthFirst(rows.map((r) => (r[m.c.index] ?? "").trim()))]));
 
       // 2. Build rows (owner matched by name; last row wins per Record Id).
       const memberByName = new Map(members.map((m) => [norm(String(m.label)), m.value]));
       const out = new Map<string, any>();
       rows.forEach((r, i) => {
         const rec: any = { custom_fields: {} };
+        if (moduleApi === "deals") rec.pipeline_id = pipeline;
         for (const m of mapped) {
           const raw = (r[m.c.index] ?? "").trim();
           if (m.api === OWNER) { const id = memberByName.get(norm(raw)); if (id) rec.owner_id = id; continue; }
-          const v = convert(raw, m.type);
+          if (moduleApi === "deals" && m.api === "stage") { rec.stage = stageFor(raw); continue; }
+          const v = convert(raw, m.type, monthFirst.get(m)!);
           if (v === undefined) continue;
           if (m.system) rec[m.api] = v;
           else rec.custom_fields[m.api] = v;
@@ -222,16 +302,19 @@ export const LeadImport = () => {
       }
 
       // 4. Send in batches.
-      let inserted = 0, updated = 0;
+      let inserted = 0, updated = 0, noCompany = 0, noContact = 0;
       setProgress({ done: 0, total: records.length });
       for (let i = 0; i < records.length; i += BATCH) {
-        const { data, error: e } = await supabaseClient.rpc("crm_import_leads", { p_rows: records.slice(i, i + BATCH) });
+        const { data, error: e } = moduleApi === "leads"
+          ? await supabaseClient.rpc("crm_import_leads", { p_rows: records.slice(i, i + BATCH) })
+          : await supabaseClient.rpc("crm_import_records", { p_module: moduleApi, p_rows: records.slice(i, i + BATCH) });
         if (e) throw new Error(`Stopped at rows ${i + 1}-${i + BATCH}: ${e.message}. Rows before this are saved; importing the file again is safe.`);
         inserted += (data as any).inserted; updated += (data as any).updated;
+        noCompany += (data as any).no_company ?? 0; noContact += (data as any).no_contact ?? 0;
         setProgress({ done: Math.min(i + BATCH, records.length), total: records.length });
       }
-      setResult({ inserted, updated, fieldsAdded: toCreate.length });
-      invalidate({ resource: "crm_leads", invalidates: ["list"] });
+      setResult({ inserted, updated, fieldsAdded: toCreate.length, noCompany, noContact });
+      invalidate({ resource: mod.resource, invalidates: ["list"] });
       invalidate({ resource: "crm_fields", invalidates: ["list"] });
     } catch (e: any) {
       setError(e?.message || String(e));
@@ -250,10 +333,11 @@ export const LeadImport = () => {
   const targetOptions = [
     { label: "➕ New field", value: NEW },
     { label: "Don't import", value: SKIP },
-    { label: "Lead Owner (match by name)", value: OWNER },
+    { label: "Owner (match by name)", value: OWNER },
     { label: "Record Id (for re-import)", value: "external_id" },
     { label: "Created Time", value: "created_at" },
-    ...fields.filter((f) => f.api_name !== OWNER).map((f) => ({ label: f.label, value: f.api_name })),
+    ...mod.links.map((k) => ({ label: LINKS[k], value: k })),
+    ...fields.filter((f) => f.api_name !== OWNER && !mod.hidden.includes(f.api_name)).map((f) => ({ label: f.label, value: f.api_name })),
   ];
   const counts = {
     fields: cols.filter((c) => c.target !== NEW && c.target !== SKIP).length,
@@ -262,8 +346,11 @@ export const LeadImport = () => {
   };
 
   return (
-    <Card title="Import leads" extra={<Button onClick={() => navigate("/leads")}>Back to leads</Button>} loading={isLoading}>
+    <Card title={`Import ${mod.plural}`} extra={<Button onClick={() => navigate(mod.path)}>Back to {mod.plural}</Button>} loading={isLoading}>
       <Space direction="vertical" style={{ width: "100%" }} size="large">
+        {mod.links.length ? (
+          <Alert type="info" showIcon message={`Import companies first, then contacts${moduleApi === "deals" ? ", then deals" : ""}, so the links between them are kept.`} />
+        ) : null}
         <Upload.Dragger
           accept=".csv,text/csv"
           showUploadList={false}
@@ -272,7 +359,7 @@ export const LeadImport = () => {
         >
           <p className="ant-upload-drag-icon"><InboxOutlined /></p>
           <p className="ant-upload-text">{fileName || "Click or drop a CSV file here"}</p>
-          <p className="ant-upload-hint">Zoho: Leads → ⋯ → Export Leads → CSV. Other CRMs: any CSV with a header row.</p>
+          <p className="ant-upload-hint">Zoho: {mod.zoho} → ⋯ → Export {mod.zoho} → CSV. Other CRMs: any CSV with a header row.</p>
         </Upload.Dragger>
 
         {cols.length ? (
@@ -285,8 +372,27 @@ export const LeadImport = () => {
               <Alert
                 type="info"
                 showIcon
-                message={`${unmatchedOwners.length} lead owner(s) aren't users in this CRM yet — their leads will be owned by you: ${unmatchedOwners.slice(0, 8).join(", ")}${unmatchedOwners.length > 8 ? "…" : ""}`}
+                message={`${unmatchedOwners.length} owner(s) aren't users in this CRM yet — their ${mod.plural} will be owned by you: ${unmatchedOwners.slice(0, 8).join(", ")}${unmatchedOwners.length > 8 ? "…" : ""}`}
               />
+            ) : null}
+            {fileStages.length ? (
+              <Card size="small" title="Deal stages">
+                <Space direction="vertical" style={{ width: "100%" }}>
+                  <Space>Pipeline
+                    <Select style={{ minWidth: 220 }} value={pipeline} onChange={setPipelineId} disabled={running}
+                      options={pipelines.map((p) => ({ label: p.name, value: p.id }))} />
+                  </Space>
+                  {fileStages.map((s) => (
+                    <Space key={s}>
+                      <span style={{ display: "inline-block", width: 260 }}>{s}</span>→
+                      <Select style={{ minWidth: 220 }} placeholder="Choose a stage" value={stageFor(s)} disabled={running}
+                        status={stageFor(s) ? undefined : "error"} onChange={(v) => setStageMap((m) => ({ ...m, [s]: v }))}
+                        options={pipelineStages.map((x) => ({ label: x.label, value: x.value }))} />
+                    </Space>
+                  ))}
+                  <Typography.Text type="secondary">Need the same stages as Zoho? Add them in Settings → Pipelines first.</Typography.Text>
+                </Space>
+              </Card>
             ) : null}
             <Table
               size="small"
@@ -314,8 +420,8 @@ export const LeadImport = () => {
                 },
               ]}
             />
-            <Button type="primary" onClick={run} loading={running} disabled={!!result}>
-              Import {rows.length.toLocaleString("en-IN")} leads
+            <Button type="primary" onClick={run} loading={running} disabled={!!result || stagesMissing > 0}>
+              Import {rows.length.toLocaleString("en-IN")} {mod.plural}
             </Button>
           </>
         ) : null}
@@ -326,8 +432,15 @@ export const LeadImport = () => {
           <Alert
             type="success"
             showIcon
-            message={`Done: ${result.inserted.toLocaleString("en-IN")} new leads, ${result.updated.toLocaleString("en-IN")} updated, ${result.fieldsAdded} new fields added.`}
-            action={<Button onClick={() => navigate("/leads")}>View leads</Button>}
+            message={`Done: ${result.inserted.toLocaleString("en-IN")} new ${mod.plural}, ${result.updated.toLocaleString("en-IN")} updated, ${result.fieldsAdded} new fields added.`}
+            action={<Button onClick={() => navigate(mod.path)}>View {mod.plural}</Button>}
+          />
+        ) : null}
+        {result && result.noCompany + result.noContact > 0 ? (
+          <Alert
+            type="warning"
+            showIcon
+            message={`Not linked: ${result.noCompany.toLocaleString("en-IN")} without a matching company${moduleApi === "deals" ? `, ${result.noContact.toLocaleString("en-IN")} without a matching contact` : ""}. Import the missing records, then import this file again to link them.`}
           />
         ) : null}
       </Space>

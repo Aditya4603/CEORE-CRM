@@ -16,15 +16,17 @@ import { NameCell, StatusPill } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
 import { RelatedActivities } from "../components/related";
 import { ModuleList } from "../components/moduleList";
+import { ImportButton } from "./leadImport";
 
 export const ContactList = () => (
-  <List title="Contacts">
+  <List title="Contacts" headerButtons={({ defaultButtons }) => <><ImportButton moduleApi="contacts" />{defaultButtons}</>}>
     <ModuleList
       moduleApi="contacts"
       resource="crm_contacts"
       plural="Contacts"
       createPath="/contacts/create"
       emptyHint="Contacts are the people you deal with at your customer companies."
+      emptyActions={<ImportButton moduleApi="contacts" />}
       searchFields={["first_name", "last_name", "email", "phone", "mobile", "title"]}
       searchPlaceholder="Search name, email, phone, title"
       defaultSort={[{ field: "created_at", order: "desc" }]}

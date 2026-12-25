@@ -20,6 +20,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { ModuleList } from "../components/moduleList";
+import { ImportButton } from "./leadImport";
 import { DEAL_STATUS, formatMoney } from "./options";
 import { DealBoard } from "./deals-board";
 import { StagePill, useStageLabel } from "../components/stagePill";
@@ -30,13 +31,14 @@ import { RecordHistory } from "../components/history";
 import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
 
 export const DealList = () => (
-  <List title="Deals">
+  <List title="Deals" headerButtons={({ defaultButtons }) => <><ImportButton moduleApi="deals" />{defaultButtons}</>}>
     <ModuleList
       moduleApi="deals"
       resource="crm_deals"
       plural="Deals"
       createPath="/deals/create"
       emptyHint="Deals track the sales you're working on, stage by stage. Converting a lead also creates one."
+      emptyActions={<ImportButton moduleApi="deals" />}
       searchFields={["name"]}
       searchPlaceholder="Search deal name"
       defaultSort={[{ field: "created_at", order: "desc" }]}

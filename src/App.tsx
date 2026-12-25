@@ -52,7 +52,7 @@ import {
   LeadCreate,
   LeadEdit,
   LeadShow,
-  LeadImport,
+  RecordImport,
   LeadWebhook,
   LeadFinder,
   Tasks,
@@ -174,7 +174,7 @@ function App() {
                 <Route path="/leads">
                   <Route index element={<LeadList />} />
                   <Route path="create" element={<LeadCreate />} />
-                  <Route path="import" element={<LeadImport />} />
+                  <Route path="import" element={<RecordImport key="leads" moduleApi="leads" />} />
                   <Route path="webhook" element={<LeadWebhook />} />
                   <Route path="find" element={<Navigate to="/agent" replace />} />
                   <Route path="edit/:id" element={<LeadEdit />} />
@@ -186,6 +186,7 @@ function App() {
                 <Route path="/organizations">
                   <Route index element={<OrganizationList />} />
                   <Route path="create" element={<OrganizationCreate />} />
+                  <Route path="import" element={<RecordImport key="organizations" moduleApi="organizations" />} />
                   <Route path="edit/:id" element={<OrganizationEdit />} />
                   <Route path="show/:id" element={<OrganizationShow />} />
                 </Route>
@@ -193,6 +194,7 @@ function App() {
                 <Route path="/contacts">
                   <Route index element={<ContactList />} />
                   <Route path="create" element={<ContactCreate />} />
+                  <Route path="import" element={<RecordImport key="contacts" moduleApi="contacts" />} />
                   <Route path="edit/:id" element={<ContactEdit />} />
                   <Route path="show/:id" element={<ContactShow />} />
                 </Route>
@@ -200,6 +202,7 @@ function App() {
                 <Route path="/deals">
                   <Route index element={<DealList />} />
                   <Route path="create" element={<DealCreate />} />
+                  <Route path="import" element={<RecordImport key="deals" moduleApi="deals" />} />
                   <Route path="edit/:id" element={<DealEdit />} />
                   <Route path="show/:id" element={<DealShow />} />
                 </Route>

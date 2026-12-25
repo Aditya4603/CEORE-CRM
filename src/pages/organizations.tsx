@@ -25,15 +25,17 @@ import {
 } from "../components/related";
 import { CompanyFinance } from "../components/CompanyFinance";
 import { ModuleList } from "../components/moduleList";
+import { ImportButton } from "./leadImport";
 
 export const OrganizationList = () => (
-  <List title="Companies">
+  <List title="Companies" headerButtons={({ defaultButtons }) => <><ImportButton moduleApi="organizations" />{defaultButtons}</>}>
     <ModuleList
       moduleApi="organizations"
       resource="crm_organizations"
       plural="Companies"
       createPath="/organizations/create"
       emptyHint="Companies are the businesses you sell to."
+      emptyActions={<ImportButton moduleApi="organizations" />}
       searchFields={["name", "email", "phone", "city", "industry"]}
       searchPlaceholder="Search company, email, phone, city"
       defaultSort={[{ field: "name", order: "asc" }]}
