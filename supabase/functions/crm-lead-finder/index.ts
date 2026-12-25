@@ -193,16 +193,19 @@ ${JSON.stringify(hits.map((h, i) => ({ i, title: h.title, text: h.snippet })))}`
 
 // The home page and its contact pages, as one text. Empty when the site does not open.
 async function readSite(host: string) {
-  let html = "";
-  try {
-    const home = await openPage(`https://${host}`);
-    html = home.html;
-    const more = await Promise.allSettled(contactLinks(home.html, home.url).map(openPage));
-    for (const m of more) if (m.status === "fulfilled") html += m.value.html;
-  } catch (e) {
-    console.error("contact", host, e);
+  // Some older sites only open with www or without https.
+  for (const start of ["https://", "https://www.", "http://"]) {
+    try {
+      const home = await openPage(start + host);
+      let html = home.html;
+      const more = await Promise.allSettled(contactLinks(home.html, home.url).map(openPage));
+      for (const m of more) if (m.status === "fulfilled") html += m.value.html;
+      return html;
+    } catch (e) {
+      console.error("contact", start + host, e);
+    }
   }
-  return html;
+  return "";
 }
 
 // deno-lint-ignore no-explicit-any

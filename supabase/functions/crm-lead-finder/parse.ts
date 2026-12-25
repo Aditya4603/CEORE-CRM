@@ -103,6 +103,15 @@ export function pickWebsite(company: string, hits: Hit[]): string | null {
 
 const JUNK_EMAIL = /\.(png|jpe?g|gif|webp|svg|css|js)$|@(example|domain|email|yourdomain|sentry|wixpress|2x)\b|sentry|^(no-?reply|donotreply)@/i;
 
+// The company's name in a domain: "mundadan" for mail.mundadan.co.in.
+const siteName = (host: string) =>
+  host.replace(/\.(co|com|org|net|ac|edu|gov|gen|firm|ind)\.[a-z]{2}$|\.[a-z]+$/, "").split(".").pop()!.replace(/-/g, "");
+// Another domain of the same company: the same name, or a long name that the other one starts with.
+const sameCompany = (a: string, b: string) => {
+  const [short, long] = [siteName(a), siteName(b)].sort((x, y) => x.length - y.length);
+  return short === long ? short.length >= 4 : short.length >= 8 && long.startsWith(short);
+};
+
 export function readContacts(html: string, host: string, first: string, last: string) {
   const text = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/&#64;|&commat;/g, "@");
   const emails = [...new Set((text.match(/[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/gi) ?? []).map((e) => e.toLowerCase()))]
@@ -114,7 +123,8 @@ export function readContacts(html: string, host: string, first: string, last: st
   const tel = [...text.matchAll(/href=["']tel:([^"']+)/gi)].map((m) => { try { return decodeURIComponent(m[1]); } catch { return m[1]; } });
   const visible = text.replace(/<[^>]+>/g, " ").match(/(?<!\d)(?:\+91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g) ?? [];
   const phone = [...tel, ...visible].map((p) => p.replace(/[^\d+]/g, "")).find((p) => /^\+?\d{10,13}$/.test(p)) ?? "";
-  return { personal, company: mine.find((e) => e !== personal) ?? "", phone };
+  const company = mine.find((e) => e !== personal) ?? emails.find((e) => e !== personal && sameCompany(e.split("@")[1], host)) ?? "";
+  return { personal, company, phone };
 }
 
 export function contactLinks(html: string, base: string): string[] {

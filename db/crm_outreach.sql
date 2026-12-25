@@ -217,7 +217,7 @@ begin
   if p_answer = 'interested' and v_lead is null then
     select * into d from crm_directory where id = o.directory_id;
     insert into crm_leads (account_id, owner_id, external_id, last_name, company_name, city, email, phone, website, source, status, notes)
-    values (v_acct, auth.uid(), 'company:' || coalesce(o.directory_id, o.id), coalesce(d.contact_name, '—'), o.company_name, d.city, o.to_email,
+    values (v_acct, auth.uid(), 'company:' || coalesce(o.directory_id, o.id), coalesce(d.contact_name, o.company_name), o.company_name, d.city, o.to_email,
             d.phone, nullif(d.website, ''), 'Lead Finder', 'new', 'Replied with interest. Campaign: ' || o.campaign || E'\nEmail sent: ' || o.subject)
     on conflict (account_id, external_id) where external_id is not null do nothing
     returning id into v_lead;
