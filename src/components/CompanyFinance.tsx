@@ -1,7 +1,7 @@
 import { useList } from "@refinedev/core";
 import { Row, Col, Card, Statistic, Alert, Tag, Typography, Empty } from "antd";
 import { LinkOutlined, DisconnectOutlined } from "@ant-design/icons";
-import { formatMoney } from "../pages/options";
+import { moneyTotals } from "../pages/options";
 
 const { Text } = Typography;
 
@@ -27,8 +27,6 @@ export function CompanyFinance({
   const deals = (result?.data as any[]) || [];
   const won = deals.filter((d) => d.status === "won");
   const open = deals.filter((d) => d.status === "open");
-  const wonValue = won.reduce((s, d) => s + Number(d.value || 0), 0);
-  const openValue = open.reduce((s, d) => s + Number(d.value || 0), 0);
 
   const linked = !!(tallyPartyName && tallyPartyName.trim());
 
@@ -64,13 +62,13 @@ export function CompanyFinance({
       <Row gutter={[16, 16]} style={{ marginTop: 10, marginBottom: 20 }}>
         <Col xs={12} md={8}>
           <Card styles={{ body: { padding: 16 } }}>
-            <Statistic title="Won business" value={formatMoney(wonValue)} />
+            <Statistic title="Won business" value={moneyTotals(won).join(" + ")} />
             <Text type="secondary" style={{ fontSize: 12 }}>{won.length} won deals</Text>
           </Card>
         </Col>
         <Col xs={12} md={8}>
           <Card styles={{ body: { padding: 16 } }}>
-            <Statistic title="Open pipeline" value={formatMoney(openValue)} />
+            <Statistic title="Open pipeline" value={moneyTotals(open).join(" + ")} />
             <Text type="secondary" style={{ fontSize: 12 }}>{open.length} open deals</Text>
           </Card>
         </Col>

@@ -21,8 +21,8 @@ import {
 import dayjs from "dayjs";
 import {
   DEAL_STAGES,
-  formatMoney,
   labelFor,
+  moneyTotals,
 } from "./options";
 import { EntityAvatar, Money } from "../components/ui";
 import { StagePill, kindColor } from "../components/stagePill";
@@ -129,10 +129,14 @@ const EyebrowIcon = ({ period }: { period: "morning" | "afternoon" | "evening" }
 
 // Totals over every record, added up by the database (crm_dashboard_totals.sql).
 type Totals = {
-  stages: { pipeline_id: string; stage: string; count: number; value: number }[];
-  won_value: number;
+  stages: { pipeline_id: string; stage: string; currency: string; count: number; value: number }[];
+  won: { currency: string; value: number }[];
   tasks: { open: number; due_today: number; overdue: number };
 };
+// Other currencies go under the main total.
+const otherMoney = (totals: string[]) =>
+  totals.length > 1 ? <Text strong style={{ fontSize: 14 }}>+ {totals.slice(1).join(" + ")}</Text> : null;
+
 function useTotals() {
   const [totals, setTotals] = useState<Totals>();
   const [error, setError] = useState<any>();
@@ -195,7 +199,8 @@ export const Dashboard = () => {
 
   const openStages = totals?.stages ?? [];
   const openDeals = openStages.reduce((s, x) => s + x.count, 0);
-  const pipelineValue = openStages.reduce((s, x) => s + Number(x.value), 0);
+  const pipelineMoney = moneyTotals(openStages);
+  const wonMoney = moneyTotals(totals?.won ?? []);
   const { open: openTasks, due_today: dueToday, overdue } = totals?.tasks ?? { open: 0, due_today: 0, overdue: 0 };
 
   // Pipeline by stage (open deals only), using each company's own pipelines.
@@ -208,17 +213,20 @@ export const Dashboard = () => {
         a.position - b.position,
     )
     .map((s) => {
-      const sum = openStages.find((x) => x.pipeline_id === s.pipeline_id && x.stage === s.value);
+      const sums = openStages.filter((x) => x.pipeline_id === s.pipeline_id && x.stage === s.value);
+      const count = sums.reduce((n, x) => n + x.count, 0);
       return {
         key: s.id,
         stage: s.value,
         label: pipelines.length > 1 ? `${pipelineName(s.pipeline_id)} · ${s.label}` : s.label,
-        count: sum?.count ?? 0,
-        value: Number(sum?.value ?? 0),
+        count,
+        money: moneyTotals(sums).join(" + "),
+        // Values in different currencies can't be compared: then the bar shows the number of deals.
+        size: pipelineMoney.length > 1 ? count : sums.reduce((n, x) => n + Number(x.value), 0),
       };
     })
     .filter((s) => pipelines.length === 1 || s.count > 0);
-  const maxStageValue = Math.max(1, ...byStage.map((s) => s.value));
+  const maxStageSize = Math.max(1, ...byStage.map((s) => s.size));
 
   return (
     <div>
@@ -248,7 +256,8 @@ export const Dashboard = () => {
         <Col xs={12} lg={6}>
           <StatCard
             title="Pipeline value"
-            value={totals ? formatMoney(pipelineValue) : "…"}
+            value={totals ? pipelineMoney[0] : "…"}
+            note={otherMoney(pipelineMoney)}
             icon={<RiseOutlined />}
             accent="#0ca678"
           />
@@ -256,7 +265,8 @@ export const Dashboard = () => {
         <Col xs={12} lg={6}>
           <StatCard
             title="Won this month"
-            value={totals ? formatMoney(totals.won_value) : "…"}
+            value={totals ? wonMoney[0] : "…"}
+            note={otherMoney(wonMoney)}
             icon={<TrophyOutlined />}
             accent="#f08c00"
           />
@@ -303,10 +313,10 @@ export const Dashboard = () => {
                         </Tag>
                         <Text type="secondary">{s.count} deals</Text>
                       </Text>
-                      <Text strong>{formatMoney(s.value)}</Text>
+                      <Text strong>{s.money}</Text>
                     </div>
                     <Progress
-                      percent={Math.round((s.value / maxStageValue) * 100)}
+                      percent={Math.round((s.size / maxStageSize) * 100)}
                       showInfo={false}
                       strokeColor="#3758f9"
                       trailColor="#eef0f6"

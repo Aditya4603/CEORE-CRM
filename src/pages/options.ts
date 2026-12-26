@@ -93,6 +93,18 @@ export function formatMoney(value?: number | string, currency = "INR") {
   }
 }
 
+// One total per currency (never added together), INR first: ["₹1,50,000", "$2,000"].
+export function moneyTotals(rows: { value?: number | string | null; currency?: string | null }[]): string[] {
+  const sums = new Map<string, number>();
+  rows.forEach((r) => {
+    const c = r.currency || "INR";
+    sums.set(c, (sums.get(c) ?? 0) + Number(r.value || 0));
+  });
+  const used = [...sums].filter(([, v]) => v !== 0)
+    .sort(([a], [b]) => Number(b === "INR") - Number(a === "INR") || a.localeCompare(b));
+  return used.length ? used.map(([c, v]) => formatMoney(v, c)) : [formatMoney(0)];
+}
+
 export const contactName = (c?: {
   first_name?: string | null;
   last_name?: string | null;
