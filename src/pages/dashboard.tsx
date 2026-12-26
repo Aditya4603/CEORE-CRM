@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useList, useGetIdentity } from "@refinedev/core";
 import { useNavigate } from "react-router";
 import {
@@ -29,6 +30,7 @@ import { usePipelines } from "../components/fieldForm";
 import { ErrorState } from "../components/feedback";
 import { PendingInvites } from "./users";
 import { GettingStarted } from "../components/gettingStarted";
+import { supabaseClient } from "../supabaseClient";
 
 const { Title, Text } = Typography;
 
@@ -125,6 +127,30 @@ const EyebrowIcon = ({ period }: { period: "morning" | "afternoon" | "evening" }
   );
 };
 
+// Totals over every record, added up by the database (crm_dashboard_totals.sql).
+type Totals = {
+  stages: { pipeline_id: string; stage: string; count: number; value: number }[];
+  won_value: number;
+  tasks: { open: number; due_today: number; overdue: number };
+};
+function useTotals() {
+  const [totals, setTotals] = useState<Totals>();
+  const [error, setError] = useState<any>();
+  const load = async () => {
+    setError(undefined);
+    const day = dayjs().startOf("day");
+    const { data, error: e } = await supabaseClient.rpc("crm_dashboard_totals", {
+      p_month_start: day.startOf("month").toISOString(),
+      p_day_start: day.toISOString(),
+      p_day_end: day.add(1, "day").toISOString(),
+    });
+    if (e) setError(e);
+    else setTotals(data as Totals);
+  };
+  useEffect(() => { load(); }, []);
+  return { totals, error, load };
+}
+
 export const Dashboard = () => {
   const navigate = useNavigate();
   const { data: identity } = useGetIdentity<{ name?: string; email?: string }>();
@@ -135,13 +161,17 @@ export const Dashboard = () => {
   const greeting =
     period === "morning" ? "Good morning" : period === "afternoon" ? "Good afternoon" : "Good evening";
 
-  const { result: dealsResult, query: dealsQuery } = useList({
+  const { totals, error, load } = useTotals();
+  const { result: recentResult } = useList({
     resource: "crm_deals",
-    pagination: { pageSize: 500 },
+    sorters: [{ field: "created_at", order: "desc" }],
+    pagination: { pageSize: 5 },
   });
-  const { result: actsResult } = useList({
+  const { result: upcomingResult } = useList({
     resource: "crm_activities",
-    pagination: { pageSize: 500 },
+    filters: [{ field: "done", operator: "eq", value: false }, { field: "due_date", operator: "nnull", value: null }],
+    sorters: [{ field: "due_date", order: "asc" }],
+    pagination: { pageSize: 6 },
   });
   const { pipelines, stages } = usePipelines();
   const { result: orgsResult } = useList({
@@ -149,40 +179,24 @@ export const Dashboard = () => {
     pagination: { pageSize: 1 },
   });
 
-  const dealsLoading = dealsQuery.isLoading;
-  const deals = (dealsResult?.data as any[]) || [];
-  const activities = (actsResult?.data as any[]) || [];
+  const recentDeals = (recentResult?.data as any[]) || [];
+  const upcoming = (upcomingResult?.data as any[]) || [];
 
-  if (dealsQuery.isError) {
+  if (error) {
     return (
       <div style={{ padding: 24 }}>
         <Title level={3} style={{ marginBottom: 16 }}>
           Overview
         </Title>
-        <ErrorState error={dealsQuery.error} onRetry={() => dealsQuery.refetch()} />
+        <ErrorState error={error} onRetry={load} />
       </div>
     );
   }
 
-  const openDeals = deals.filter((d) => d.status === "open");
-  const pipelineValue = openDeals.reduce((s, d) => s + Number(d.value || 0), 0);
-
-  const startOfMonth = dayjs().startOf("month");
-  const wonThisMonth = deals.filter(
-    (d) =>
-      d.status === "won" &&
-      (d.closed_at || d.updated_at) &&
-      dayjs(d.closed_at || d.updated_at).isAfter(startOfMonth),
-  );
-  const wonValue = wonThisMonth.reduce((s, d) => s + Number(d.value || 0), 0);
-
-  const openActivities = activities.filter((a) => !a.done);
-  const dueToday = openActivities.filter((a) => a.due_date && dayjs(a.due_date).isSame(dayjs(), "day")).length;
-  const overdue = openActivities.filter((a) => a.due_date && dayjs(a.due_date).isBefore(dayjs().startOf("day"))).length;
-  const upcoming = [...openActivities]
-    .filter((a) => a.due_date)
-    .sort((a, b) => dayjs(a.due_date).valueOf() - dayjs(b.due_date).valueOf())
-    .slice(0, 6);
+  const openStages = totals?.stages ?? [];
+  const openDeals = openStages.reduce((s, x) => s + x.count, 0);
+  const pipelineValue = openStages.reduce((s, x) => s + Number(x.value), 0);
+  const { open: openTasks, due_today: dueToday, overdue } = totals?.tasks ?? { open: 0, due_today: 0, overdue: 0 };
 
   // Pipeline by stage (open deals only), using each company's own pipelines.
   const pipelineName = (id: string) => pipelines.find((p) => p.id === id)?.name ?? "";
@@ -194,21 +208,17 @@ export const Dashboard = () => {
         a.position - b.position,
     )
     .map((s) => {
-      const items = openDeals.filter((d) => d.pipeline_id === s.pipeline_id && d.stage === s.value);
+      const sum = openStages.find((x) => x.pipeline_id === s.pipeline_id && x.stage === s.value);
       return {
         key: s.id,
         stage: s.value,
         label: pipelines.length > 1 ? `${pipelineName(s.pipeline_id)} · ${s.label}` : s.label,
-        count: items.length,
-        value: items.reduce((sum, d) => sum + Number(d.value || 0), 0),
+        count: sum?.count ?? 0,
+        value: Number(sum?.value ?? 0),
       };
     })
     .filter((s) => pipelines.length === 1 || s.count > 0);
   const maxStageValue = Math.max(1, ...byStage.map((s) => s.value));
-
-  const recentDeals = [...deals]
-    .sort((a, b) => dayjs(b.created_at).valueOf() - dayjs(a.created_at).valueOf())
-    .slice(0, 5);
 
   return (
     <div>
@@ -230,7 +240,7 @@ export const Dashboard = () => {
         <Col xs={12} lg={6}>
           <StatCard
             title="Open deals"
-            value={openDeals.length}
+            value={totals ? openDeals.toLocaleString("en-IN") : "…"}
             icon={<FundOutlined />}
             accent="#3758f9"
           />
@@ -238,7 +248,7 @@ export const Dashboard = () => {
         <Col xs={12} lg={6}>
           <StatCard
             title="Pipeline value"
-            value={formatMoney(pipelineValue)}
+            value={totals ? formatMoney(pipelineValue) : "…"}
             icon={<RiseOutlined />}
             accent="#0ca678"
           />
@@ -246,7 +256,7 @@ export const Dashboard = () => {
         <Col xs={12} lg={6}>
           <StatCard
             title="Won this month"
-            value={formatMoney(wonValue)}
+            value={totals ? formatMoney(totals.won_value) : "…"}
             icon={<TrophyOutlined />}
             accent="#f08c00"
           />
@@ -254,13 +264,13 @@ export const Dashboard = () => {
         <Col xs={12} lg={6}>
           <StatCard
             title="Open tasks"
-            value={openActivities.length}
+            value={totals ? openTasks.toLocaleString("en-IN") : "…"}
             note={dueToday || overdue ? (
               <a onClick={() => navigate("/activities")}>
                 <span style={{ color: "#f08c00" }}>{dueToday} due today</span>
                 {overdue ? <span style={{ color: "#e03131" }}> · {overdue} overdue</span> : null}
               </a>
-            ) : <Text type="secondary">Nothing due today</Text>}
+            ) : totals ? <Text type="secondary">Nothing due today</Text> : null}
             icon={<CarryOutOutlined />}
             accent="#7048e8"
           />
@@ -271,10 +281,10 @@ export const Dashboard = () => {
         <Col xs={24} lg={14}>
           <Card
             title="Pipeline by stage"
-            loading={dealsLoading}
+            loading={!totals}
             extra={<a onClick={() => navigate("/deals")}>View board →</a>}
           >
-            {openDeals.length === 0 ? (
+            {openDeals === 0 ? (
               <Empty description="No open deals yet" />
             ) : (
               <Space direction="vertical" style={{ width: "100%" }} size={16}>
