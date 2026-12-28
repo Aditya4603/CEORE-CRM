@@ -4,7 +4,8 @@
 //   Manager   – sees and edits every record; no Settings.
 //   Sales rep – sees and edits only records they own.
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { Authenticated } from "@refinedev/core";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { Alert, App, Button, Card, Form, Input, Popconfirm, Select, Space, Table, Tag, Typography } from "antd";
 import { ArrowLeftOutlined, TeamOutlined, UserAddOutlined } from "@ant-design/icons";
 import { supabaseClient } from "../supabaseClient";
@@ -21,7 +22,7 @@ export const ROLE_OPTIONS = [
 export const roleLabel = (r?: string | null) => ROLE_OPTIONS.find((o) => o.value === r)?.label ?? r ?? "";
 
 type User = { id: string; name: string | null; email: string | null; role: string; created_at: string };
-type Invite = { id: string; email: string; role: string; created_at: string };
+type Invite = { id: string; email: string; role: string; token: string; created_at: string };
 
 export const UsersSettings = () => (
   <AdminOnly>
@@ -45,7 +46,7 @@ const UsersInner = () => {
     const [u, i] = await Promise.all([
       supabaseClient.from("crm_users").select("id, name, email, role, created_at")
         .eq("account_id", ctx.accountId).order("created_at"),
-      supabaseClient.from("crm_invites").select("id, email, role, created_at")
+      supabaseClient.from("crm_invites").select("id, email, role, token, created_at")
         .eq("account_id", ctx.accountId).eq("status", "pending").order("created_at"),
     ]);
     setUsers((u.data as User[]) || []);
@@ -70,7 +71,7 @@ const UsersInner = () => {
     const { error } = await supabaseClient.rpc("create_crm_invite", { p_email: v.email, p_role: v.role });
     setBusy(null);
     if (error) return message.error(error.message);
-    message.success(`Invite created for ${v.email.trim().toLowerCase()}`);
+    message.success(`Invite created for ${v.email.trim().toLowerCase()}. Now copy the link and send it to them.`);
     form.resetFields(["email"]);
     load();
   };
@@ -148,7 +149,7 @@ const UsersInner = () => {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        title="They sign up or log in at crm.ceore.si with this email, then accept the invite shown on their Dashboard."
+        title="After you click Invite, copy the invite link from the list below and send it to them yourself, by email or WhatsApp. They open it, sign up or log in with this same email, then click Accept."
       />
       <Form form={form} layout="inline" initialValues={{ role: "rep" }} onFinish={invite}>
         <Form.Item name="email" rules={[{ required: true, type: "email", message: "Enter a valid email" }]}>
@@ -171,6 +172,12 @@ const UsersInner = () => {
             { title: "Pending invite", dataIndex: "email" },
             { title: "Role", dataIndex: "role", render: (r) => roleLabel(r) },
             {
+              title: "Invite link",
+              render: (_, i) => (
+                <Text copyable={{ text: `${window.location.origin}/join?t=${i.token}` }}>Copy link</Text>
+              ),
+            },
+            {
               title: "",
               width: 110,
               render: (_, i) => (
@@ -190,51 +197,81 @@ const UsersInner = () => {
   );
 };
 
-// Shown to someone who has been invited into another company's CRM.
+// The secret part of an invite link, kept until the person has signed up or logged in.
+const INVITE_KEY = "crm-invite";
+
+// /join?t=... : remember the invite, then sign up, log in or go to the Dashboard.
+export const Join = () => {
+  const [params] = useSearchParams();
+  const token = params.get("t");
+  if (token) localStorage.setItem(INVITE_KEY, token);
+  return (
+    <Authenticated key="join" fallback={<Navigate to="/register" replace />}>
+      <Navigate to="/" replace />
+    </Authenticated>
+  );
+};
+
+// Shown to someone who has been invited into another company's CRM. Joining needs
+// the link: the email address alone is not proof of who they are.
 export const PendingInvites = () => {
   const me = useIdentity();
   const { message } = App.useApp();
-  const [items, setItems] = useState<{ token: string; role: string; by: string | null }[]>([]);
+  const [token, setToken] = useState(() => localStorage.getItem(INVITE_KEY));
+  const [items, setItems] = useState<{ id: string; role: string; invited_by_name: string | null }[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!me?.email) return;
-    Promise.all([
-      supabaseClient.from("crm_invites").select("id, token, role, account_id")
-        .eq("status", "pending").ilike("email", me.email).neq("account_id", me.accountId),
-      supabaseClient.rpc("my_pending_invites"),
-    ]).then(([inv, names]) => {
-      const byId = new Map(((names.data as any[]) || []).map((n) => [n.id, n.invited_by_name]));
-      setItems(((inv.data as any[]) || []).map((i) => ({ token: i.token, role: i.role, by: byId.get(i.id) ?? null })));
+    supabaseClient.rpc("my_pending_invites").then(({ data, error }) => {
+      if (!error) setItems((data as any[]) || []);
     });
-  }, [me?.email, me?.accountId]);
+  }, [me?.email]);
 
-  if (!items.length) return null;
+  const forget = () => {
+    localStorage.removeItem(INVITE_KEY);
+    setToken(null);
+  };
+
+  if (!items) return null;
+  if (!items.length) {
+    return token ? (
+      <Alert
+        type="warning"
+        showIcon
+        style={{ marginBottom: 16 }}
+        title="This invite link does not work for your login."
+        description={`You are logged in as ${me?.email}. The link may be for another email address, already used or cancelled. Log in with the invited email, or ask your admin for a new link.`}
+        action={<Button onClick={forget}>Dismiss</Button>}
+      />
+    ) : null;
+  }
+  const one = items.length === 1 ? items[0] : null;
   return (
-    <>
-      {items.map((i) => (
-        <Alert
-          key={i.token}
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          title={`${i.by || "A company"} invited you to join their CRM as ${roleLabel(i.role)}.`}
-          description="Joining moves you into their company: you will work on their leads and deals."
-          action={
-            <Button type="primary" loading={busy}
-              onClick={async () => {
-                setBusy(true);
-                const { error } = await supabaseClient.rpc("accept_crm_invite", { p_token: i.token });
-                setBusy(false);
-                if (error) return message.error(error.message);
-                await getAccountContext(true);
-                window.location.assign("/");
-              }}>
-              Accept
-            </Button>
-          }
-        />
-      ))}
-    </>
+    <Alert
+      type="info"
+      showIcon
+      style={{ marginBottom: 16 }}
+      title={one
+        ? `${one.invited_by_name || "A company"} invited you to join their CRM as ${roleLabel(one.role)}.`
+        : "You have been invited to join another company's CRM."}
+      description={token
+        ? "Joining moves you into their company: you will work on their leads and deals."
+        : "To join, open the invite link from their admin. If you don't have it, ask them to send it to you."}
+      action={token ? (
+        <Button type="primary" loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            const { error } = await supabaseClient.rpc("accept_crm_invite", { p_token: token });
+            setBusy(false);
+            if (error) return message.error(error.message);
+            forget();
+            await getAccountContext(true);
+            window.location.assign("/");
+          }}>
+          Accept
+        </Button>
+      ) : undefined}
+    />
   );
 };

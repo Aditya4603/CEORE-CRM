@@ -63,6 +63,7 @@ import {
   LayoutEditor,
   PipelinesSettings,
   AuditLog,
+  Join,
   UsersSettings,
   WebForms,
   WebFormEditor,
@@ -154,6 +155,7 @@ function App() {
             options={{ syncWithLocation: true, warnWhenUnsavedChanges: true }}
           >
             <Routes>
+              <Route path="/join" element={<Join />} />
               <Route
                 element={
                   <Authenticated
