@@ -42,7 +42,7 @@ export const TagFilterSelect = ({ value, onChange }: { value?: string[]; onChang
   const { data, isLoading } = useTagOptions();
   return (
     <Select mode="multiple" style={{ width: "100%" }} placeholder="Pick tags" optionFilterProp="label" loading={isLoading}
-      options={data ?? []} value={value ?? []} onChange={onChange} />
+      options={data ?? []} value={value ?? []} onChange={(v) => onChange(v)} />
   );
 };
 
