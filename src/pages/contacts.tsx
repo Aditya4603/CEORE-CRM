@@ -15,6 +15,7 @@ import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldFo
 import { NameCell, StatusPill } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
 import { RelatedActivities } from "../components/related";
+import { useTicketsTab } from "../components/tickets";
 import { ModuleList } from "../components/moduleList";
 import { ImportButton } from "./leadImport";
 
@@ -74,6 +75,7 @@ export const ContactShow = () => {
     queryOptions: { enabled: !!record?.organization_id },
   });
   const companyName = (orgRecord as any)?.name;
+  const ticketsTab = useTicketsTab("contact_id", record);
   return (
     <Show isLoading={query?.isLoading} title={contactName(record)}>
       <RecordHeader
@@ -97,6 +99,7 @@ export const ContactShow = () => {
               label: "Activities",
               children: <RelatedActivities field="contact_id" value={id} />,
             },
+            ...ticketsTab,
             {
               key: "details",
               label: "Details",

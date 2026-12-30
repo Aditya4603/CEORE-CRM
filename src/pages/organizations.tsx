@@ -23,6 +23,7 @@ import {
   RelatedDeals,
   RelatedActivities,
 } from "../components/related";
+import { useTicketsTab } from "../components/tickets";
 import { CompanyFinance } from "../components/CompanyFinance";
 import { ModuleList } from "../components/moduleList";
 import { ImportButton } from "./leadImport";
@@ -78,6 +79,7 @@ export const OrganizationShow = () => {
   const { query } = useShow();
   const record: any = query?.data?.data;
   const id = record?.id as string | undefined;
+  const ticketsTab = useTicketsTab("organization_id", record);
   return (
     <Show isLoading={query?.isLoading} title={record?.name}>
       <RecordHeader
@@ -134,6 +136,7 @@ export const OrganizationShow = () => {
               label: "Activities",
               children: <RelatedActivities field="organization_id" value={id} />,
             },
+            ...ticketsTab,
             {
               key: "details",
               label: "Details",
