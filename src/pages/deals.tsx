@@ -28,6 +28,8 @@ import { NameCell, StatusPill, Money } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
 import { RelatedActivities } from "../components/related";
 import { RecordHistory } from "../components/history";
+import { RecordComments } from "../components/comments";
+import { TagEditor } from "../components/tags";
 import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
 
 export const DealList = () => (
@@ -134,6 +136,7 @@ export const DealShow = () => {
             ) : null,
           },
         ]}
+        tags={<TagEditor resource="crm_deals" record={record} />}
       />
       <Card styles={{ body: { paddingTop: 8 } }}>
         <Tabs
@@ -142,6 +145,11 @@ export const DealShow = () => {
               key: "activities",
               label: "Activities",
               children: <RelatedActivities field="deal_id" value={id} />,
+            },
+            {
+              key: "comments",
+              label: "Comments",
+              children: <RecordComments table="crm_deals" id={id} />,
             },
             {
               key: "details",

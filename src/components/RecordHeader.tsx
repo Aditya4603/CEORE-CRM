@@ -9,12 +9,14 @@ export function RecordHeader({
   square = false,
   meta,
   actions,
+  tags,
 }: {
   name?: string;
   subtitle?: React.ReactNode;
   square?: boolean;
   meta?: { icon: React.ReactNode; value: React.ReactNode }[];
   actions?: React.ReactNode;
+  tags?: React.ReactNode;
 }) {
   return (
     <Card styles={{ body: { padding: 20 } }} style={{ marginBottom: 16 }}>
@@ -44,6 +46,7 @@ export function RecordHeader({
                 ))}
             </div>
           ) : null}
+          {tags}
         </div>
         {actions ? <Space>{actions}</Space> : null}
       </div>

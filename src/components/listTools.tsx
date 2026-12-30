@@ -25,6 +25,7 @@ import {
 import { DeleteOutlined, FilterOutlined, PlusOutlined, SaveOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { LookupFilterSelect, usePipelines, type FieldDef } from "./fieldForm";
+import { TagFilterSelect } from "./tags";
 
 export type Cond = { field: string; op: string; value?: any; labels?: string[] };
 export type ViewState = { conds: Cond[]; sorters: CrudSort[]; columns: string[]; layout: "list" | "kanban" };
@@ -46,7 +47,7 @@ const KIND: Record<string, string> = {
   text: "text", textarea: "text", email: "text", phone: "text", url: "text",
   picklist: "list", multiselect: "list", user: "list", lookup: "list", pipeline: "list", stage: "list",
   number: "num", decimal: "num", currency: "num", percent: "num",
-  date: "date", datetime: "date", checkbox: "bool",
+  date: "date", datetime: "date", checkbox: "bool", tags: "tags",
 };
 const kindOf = (f?: FieldDef) => (f ? KIND[f.field_type] ?? "text" : "text");
 
@@ -82,6 +83,13 @@ const OPS: Record<string, Option[]> = {
     { value: "null", label: "is empty" },
     { value: "nnull", label: "is not empty" },
   ],
+  tags: [
+    { value: "in", label: "has any of" },
+    { value: "all", label: "has all of" },
+    { value: "nin", label: "has none of" },
+    { value: "null", label: "is empty" },
+    { value: "nnull", label: "is not empty" },
+  ],
   bool: [
     { value: "true", label: "is checked" },
     { value: "false", label: "is not checked" },
@@ -97,6 +105,11 @@ const isComplete = (c: Cond) =>
 // One condition -> Refine filters for the Supabase data provider.
 function toCrud(c: Cond, f: FieldDef): CrudFilter[] {
   const field = fieldPath(f);
+  if (f.field_type === "tags") {
+    const list = `{${((c.value as string[]) ?? []).map((v) => `"${v}"`).join(",")}}`;
+    const op = ({ in: "ov", all: "cs", nin: "not.ov", null: "eq", nnull: "ne" } as Record<string, string>)[c.op];
+    return [{ field, operator: op as any, value: list }];
+  }
   const isDate = f.field_type === "date";
   const day = (d: any, end: boolean) =>
     isDate ? dayjs(d).format("YYYY-MM-DD") : (end ? dayjs(d).endOf("day") : dayjs(d).startOf("day")).toISOString();
@@ -148,6 +161,7 @@ const ValueInput = ({
   const kind = kindOf(f);
   if (f.field_type === "lookup")
     return <LookupFilterSelect target={f.options?.target} value={cond.value} onChange={onChange} />;
+  if (kind === "tags") return <TagFilterSelect value={cond.value} onChange={onChange} />;
   if (kind === "list") {
     let opts: Option[] = Array.isArray(f.options) ? f.options : [];
     if (f.field_type === "user") opts = members;

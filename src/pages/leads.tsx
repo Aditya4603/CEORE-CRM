@@ -41,6 +41,8 @@ import { NameCell, StatusPill, Money } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
 import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
 import { RecordHistory } from "../components/history";
+import { RecordComments } from "../components/comments";
+import { TagEditor } from "../components/tags";
 import { ModuleList, fieldOptions } from "../components/moduleList";
 import { KanbanBoard } from "../components/kanban";
 import { DueText, LeadFollowUps } from "../components/followUps";
@@ -192,6 +194,7 @@ const ConvertButton = ({ lead }: { lead: any }) => {
           organization_id: orgId,
           status: "prospect",
           source: lead.source,
+          tags: lead.tags,
         },
         ...quiet,
       });
@@ -208,6 +211,7 @@ const ConvertButton = ({ lead }: { lead: any }) => {
           // Stage left out on purpose: the database puts the deal in the first
           // open stage of the company's default pipeline (stages are editable).
           source: lead.source,
+          tags: lead.tags,
         },
         ...quiet,
       });
@@ -283,6 +287,7 @@ export const LeadShow = () => {
               ) : null,
           },
         ]}
+        tags={<TagEditor resource="crm_leads" record={record} />}
       />
       <Card styles={{ body: { paddingTop: 8 } }}>
         <FieldDetails moduleApi="leads" record={record} />
@@ -293,6 +298,9 @@ export const LeadShow = () => {
         </Descriptions>
       </Card>
       {record ? <LeadFollowUps lead={record} /> : null}
+      <Card title="Comments" style={{ marginTop: 16 }}>
+        <RecordComments table="crm_leads" id={record?.id} />
+      </Card>
       <Card title="History" style={{ marginTop: 16 }}>
         <RecordHistory table="crm_leads" id={record?.id} />
       </Card>

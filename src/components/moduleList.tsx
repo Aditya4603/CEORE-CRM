@@ -21,6 +21,7 @@ import {
 } from "./listTools";
 import { useIdentity } from "../identity";
 import { BulkBar, ExportButton } from "./bulkTools";
+import { TAG_FIELD, TagList } from "./tags";
 
 export type BaseColumn = {
   title: string;
@@ -55,7 +56,7 @@ export const ModuleList = ({
   const stateKey = `crm.${moduleApi}.view`;
   const me = useIdentity();
   const { fields: formFields, isLoading: fieldsLoading } = useModuleFields(moduleApi, { everyField: true });
-  const fields = useMemo(() => [...formFields, ...timeFields()], [formFields]);
+  const fields = useMemo(() => [...formFields, TAG_FIELD, ...timeFields()], [formFields]);
   const members = useMembers();
   const [st, setSt] = useState<Saved>(() => {
     const base: Saved = { viewId: "all", conds: [], sorters: defaultSort, columns: [], layout: defaultLayout, search: "" };
@@ -119,7 +120,7 @@ export const ModuleList = ({
   const changeConds = (conds: ViewState["conds"]) =>
     update({ conds, ...(!conds.length || builtIns.some((v) => v.id === st.viewId) ? { viewId: "all" } : {}) });
 
-  const keys = new Set(baseKeys);
+  const keys = new Set([...baseKeys, "tags"]);
   const extraFields = st.columns.map((a) => fields.find((f) => f.api_name === a)).filter(Boolean) as FieldDef[];
   // Columns of fields that were deleted since they were picked are dropped.
   const liveColumns = fieldsLoading ? st.columns : extraFields.map((f) => f.api_name);
@@ -243,6 +244,9 @@ export const ModuleList = ({
             <Table.Column key={c.sortField ?? c.title} title={c.title} align={c.align} responsive={c.responsive}
               {...sortProps(c.sortField)} render={(_, r: any) => c.render(r)} />
           ))}
+          {(tableProps.dataSource as any[] | undefined)?.some((r) => r.tags?.length) ? (
+            <Table.Column key="tags" title="Tags" render={(_, r: any) => <TagList tags={r.tags} />} />
+          ) : null}
           {extraFields.map((f) => (
             <Table.Column key={fieldPath(f)} title={f.label} {...sortProps(fieldPath(f))}
               render={(_, r: any) => <FieldValue f={f} record={r} members={members} />} />

@@ -93,7 +93,7 @@ const MODULES: Record<ModuleApi, {
     },
   },
 };
-const ALIASES: Record<string, string> = { "record id": "external_id", "created time": "created_at" };
+const ALIASES: Record<string, string> = { "record id": "external_id", "created time": "created_at", tag: "tags", tags: "tags" };
 // Zoho bookkeeping columns we don't keep (our CRM tracks these itself).
 const IGNORE = new Set([
   "created by", "modified by", "modified time", "exchange rate",
@@ -258,7 +258,7 @@ export const RecordImport = ({ moduleApi }: { moduleApi: ModuleApi }) => {
             const nf = toCreate[newCols.indexOf(c)];
             return { c, api: nf.api_name, type: nf.field_type, system: false };
           }
-          if (c.target === OWNER || c.target in LINKS || c.target === "external_id" || c.target === "created_at")
+          if (c.target === OWNER || c.target in LINKS || c.target === "external_id" || c.target === "tags" || c.target === "created_at")
             return { c, api: c.target, type: c.target === "created_at" ? "datetime" : "text", system: true };
           const f = byApi.get(c.target)!;
           return { c, api: f.api_name, type: f.field_type, system: f.is_system };
@@ -276,6 +276,7 @@ export const RecordImport = ({ moduleApi }: { moduleApi: ModuleApi }) => {
           const raw = (r[m.c.index] ?? "").trim();
           if (m.api === OWNER) { const id = memberByName.get(norm(raw)); if (id) rec.owner_id = id; continue; }
           if (moduleApi === "deals" && m.api === "stage") { rec.stage = stageFor(raw); continue; }
+          if (m.api === "tags") { rec.tags = raw.split(/[,;]/).map((t) => t.trim()).filter(Boolean); continue; }
           const v = convert(raw, m.type, monthFirst.get(m)!);
           if (v === undefined) continue;
           if (m.system) rec[m.api] = v;
@@ -336,6 +337,7 @@ export const RecordImport = ({ moduleApi }: { moduleApi: ModuleApi }) => {
     { label: "Owner (match by name)", value: OWNER },
     { label: "Record Id (for re-import)", value: "external_id" },
     { label: "Created Time", value: "created_at" },
+    { label: "Tags", value: "tags" },
     ...mod.links.map((k) => ({ label: LINKS[k], value: k })),
     ...fields.filter((f) => f.api_name !== OWNER && !mod.hidden.includes(f.api_name)).map((f) => ({ label: f.label, value: f.api_name })),
   ];

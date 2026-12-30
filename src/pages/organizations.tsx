@@ -9,6 +9,8 @@ import {
 import { useShow } from "@refinedev/core";
 import { Form, Descriptions, Tabs, Card } from "antd";
 import { RecordHistory } from "../components/history";
+import { RecordComments } from "../components/comments";
+import { TagEditor } from "../components/tags";
 import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
 import {
   GlobalOutlined,
@@ -107,6 +109,7 @@ export const OrganizationShow = () => {
               .join(", "),
           },
         ]}
+        tags={<TagEditor resource="crm_organizations" record={record} />}
       />
       <Card styles={{ body: { paddingTop: 8 } }}>
         <Tabs
@@ -137,6 +140,11 @@ export const OrganizationShow = () => {
               children: <RelatedActivities field="organization_id" value={id} />,
             },
             ...ticketsTab,
+            {
+              key: "comments",
+              label: "Comments",
+              children: <RecordComments table="crm_organizations" id={id} />,
+            },
             {
               key: "details",
               label: "Details",

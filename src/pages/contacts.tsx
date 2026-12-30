@@ -11,6 +11,8 @@ import { Form, Descriptions, Tabs, Card } from "antd";
 import { MailOutlined, PhoneOutlined, MobileOutlined } from "@ant-design/icons";
 import { CONTACT_STATUS, contactName } from "./options";
 import { RecordHistory } from "../components/history";
+import { RecordComments } from "../components/comments";
+import { TagEditor } from "../components/tags";
 import { FieldDetails, FieldFormBody, useFieldForm } from "../components/fieldForm";
 import { NameCell, StatusPill } from "../components/ui";
 import { RecordHeader } from "../components/RecordHeader";
@@ -90,6 +92,7 @@ export const ContactShow = () => {
           { icon: <PhoneOutlined />, value: record?.phone },
           { icon: <MobileOutlined />, value: record?.mobile },
         ]}
+        tags={<TagEditor resource="crm_contacts" record={record} />}
       />
       <Card styles={{ body: { paddingTop: 8 } }}>
         <Tabs
@@ -100,6 +103,11 @@ export const ContactShow = () => {
               children: <RelatedActivities field="contact_id" value={id} />,
             },
             ...ticketsTab,
+            {
+              key: "comments",
+              label: "Comments",
+              children: <RecordComments table="crm_contacts" id={id} />,
+            },
             {
               key: "details",
               label: "Details",

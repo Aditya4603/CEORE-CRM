@@ -62,13 +62,14 @@ export function useFormatChange() {
     const f = catalog(table, key);
     const label = f?.label ?? pretty(key);
     let text: string;
-    if (v === null || v === undefined || v === "") text = "empty";
+    if (v === null || v === undefined || v === "" || (key === "tags" && !v.length)) text = "empty";
     else if (typeof v === "boolean") text = v ? "Yes" : "No";
     else if (f?.field_type === "picklist") text = String(labelFor(Array.isArray(f.options) ? f.options : [], v));
     else if (f?.field_type === "multiselect" && Array.isArray(v))
       text = v.map((x) => labelFor(Array.isArray(f.options) ? f.options : [], x)).join(", ");
     else if (f?.field_type === "user" || key === "owner_id") text = members.find((m) => m.value === v)?.label ?? "another user";
     else if (key === "pipeline_id") text = pipelines.find((p) => p.id === v)?.name ?? "a deleted pipeline";
+    else if (key === "tags") text = v.join(", ");
     else if (typeof v === "object") text = JSON.stringify(v);
     else text = String(v);
     if (text.length > 120) text = `${text.slice(0, 117)}…`;

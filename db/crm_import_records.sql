@@ -34,9 +34,9 @@ begin
       select * from jsonb_populate_recordset(null::crm_organizations, p_rows)
     ), up as (
       insert into crm_organizations as t (account_id, owner_id, external_id, name, website, industry, size_band, email, phone,
-        address, city, state, country, tally_party_name, custom_fields, created_at)
+        address, city, state, country, tally_party_name, custom_fields, created_at, tags)
       select v_acct, coalesce(r.owner_id, auth.uid()), nullif(r.external_id, ''), coalesce(nullif(btrim(r.name), ''), '—'), r.website, r.industry,
-        r.size_band, r.email, r.phone, r.address, r.city, r.state, r.country, r.tally_party_name, coalesce(r.custom_fields, '{}'), coalesce(r.created_at, now())
+        r.size_band, r.email, r.phone, r.address, r.city, r.state, r.country, r.tally_party_name, coalesce(r.custom_fields, '{}'), coalesce(r.created_at, now()), r.tags
         from src r
       on conflict (account_id, external_id) where external_id is not null do update set
         owner_id = coalesce((select s.owner_id from src s where s.external_id = excluded.external_id), t.owner_id),
@@ -44,7 +44,7 @@ begin
         size_band = coalesce(excluded.size_band, t.size_band), email = coalesce(excluded.email, t.email), phone = coalesce(excluded.phone, t.phone),
         address = coalesce(excluded.address, t.address), city = coalesce(excluded.city, t.city), state = coalesce(excluded.state, t.state),
         country = coalesce(excluded.country, t.country), tally_party_name = coalesce(excluded.tally_party_name, t.tally_party_name),
-        custom_fields = t.custom_fields || excluded.custom_fields
+        custom_fields = t.custom_fields || excluded.custom_fields, tags = t.tags || excluded.tags
       returning (xmax = 0) as inserted)
     select count(*) filter (where inserted), count(*) into v_ins, v_total from up;
 
@@ -58,20 +58,20 @@ begin
           (select o.id from crm_organizations o where o.account_id = v_acct and o.external_id = r.org_external_id),
           orgs.id) as org
         from jsonb_to_recordset(p_rows) r(external_id text, owner_id uuid, first_name text, last_name text, title text, email text, phone text, mobile text,
-          whatsapp text, status text, source text, custom_fields jsonb, created_at timestamptz, org_external_id text, org_name text)
+          whatsapp text, status text, source text, custom_fields jsonb, tags text[], created_at timestamptz, org_external_id text, org_name text)
         left join orgs on orgs.k = lower(btrim(r.org_name))
     ), up as (
       insert into crm_contacts as t (account_id, owner_id, external_id, organization_id, first_name, last_name, title, email, phone, mobile,
-        whatsapp, status, source, custom_fields, created_at)
+        whatsapp, status, source, custom_fields, created_at, tags)
       select v_acct, coalesce(owner_id, auth.uid()), nullif(external_id, ''), org, first_name, coalesce(nullif(last_name, ''), '—'), title, email, phone, mobile,
-        whatsapp, coalesce(nullif(status, ''), 'lead'), source, coalesce(custom_fields, '{}'), coalesce(created_at, now()) from src
+        whatsapp, coalesce(nullif(status, ''), 'lead'), source, coalesce(custom_fields, '{}'), coalesce(created_at, now()), tags from src
       on conflict (account_id, external_id) where external_id is not null do update set
         owner_id = coalesce((select s.owner_id from src s where s.external_id = excluded.external_id), t.owner_id),
         organization_id = coalesce(excluded.organization_id, t.organization_id), first_name = coalesce(excluded.first_name, t.first_name),
         last_name = excluded.last_name, title = coalesce(excluded.title, t.title), email = coalesce(excluded.email, t.email),
         phone = coalesce(excluded.phone, t.phone), mobile = coalesce(excluded.mobile, t.mobile), whatsapp = coalesce(excluded.whatsapp, t.whatsapp),
         status = coalesce((select nullif(s.status, '') from src s where s.external_id = excluded.external_id), t.status),
-        source = coalesce(excluded.source, t.source), custom_fields = t.custom_fields || excluded.custom_fields
+        source = coalesce(excluded.source, t.source), custom_fields = t.custom_fields || excluded.custom_fields, tags = t.tags || excluded.tags
       returning (xmax = 0) as inserted)
     select count(*) filter (where inserted), count(*),
            (select count(*) from src where org is null and coalesce(org_external_id, org_name, '') <> '')
@@ -87,7 +87,7 @@ begin
           (select o.id from crm_organizations o where o.account_id = v_acct and o.external_id = r.org_external_id),
           orgs.id) as org
         from jsonb_to_recordset(p_rows) r(external_id text, owner_id uuid, name text, pipeline_id uuid, stage text, value numeric, currency text,
-          probability numeric, expected_close_date date, lost_reason text, source text, custom_fields jsonb, created_at timestamptz,
+          probability numeric, expected_close_date date, lost_reason text, source text, custom_fields jsonb, tags text[], created_at timestamptz,
           org_external_id text, org_name text, contact_external_id text, contact_name text)
         left join orgs on orgs.k = lower(btrim(r.org_name))
     ), people as materialized (
@@ -107,10 +107,10 @@ begin
         left join anywhere on anywhere.k = lower(btrim(s1.contact_name))
     ), up as (
       insert into crm_deals as t (account_id, owner_id, external_id, name, organization_id, primary_contact_id, pipeline_id, stage, value, currency,
-        probability, expected_close_date, lost_reason, source, custom_fields, created_at, closed_at)
+        probability, expected_close_date, lost_reason, source, custom_fields, created_at, tags, closed_at)
       select v_acct, coalesce(owner_id, auth.uid()), nullif(external_id, ''), coalesce(nullif(btrim(name), ''), '—'), org, contact, pipeline_id, stage,
         coalesce(value, 0), coalesce(nullif(currency, ''), 'INR'), case when probability is not null then least(greatest(round(probability), 0), 100)::int end, expected_close_date, lost_reason, source,
-        coalesce(custom_fields, '{}'), coalesce(created_at, now()),
+        coalesce(custom_fields, '{}'), coalesce(created_at, now()), tags,
         -- Old won and lost deals keep their own date, so they do not count as closed today.
         case when kind in ('won', 'lost') then coalesce(expected_close_date::timestamptz, created_at) end from src
       on conflict (account_id, external_id) where external_id is not null do update set
@@ -120,7 +120,7 @@ begin
         value = coalesce((select s.value from src s where s.external_id = excluded.external_id), t.value), currency = excluded.currency,
         probability = excluded.probability, expected_close_date = coalesce(excluded.expected_close_date, t.expected_close_date),
         lost_reason = coalesce(excluded.lost_reason, t.lost_reason), source = coalesce(excluded.source, t.source),
-        custom_fields = t.custom_fields || excluded.custom_fields
+        custom_fields = t.custom_fields || excluded.custom_fields, tags = t.tags || excluded.tags
       returning (xmax = 0) as inserted)
     select count(*) filter (where inserted), count(*),
            (select count(*) from src where org is null and coalesce(org_external_id, org_name, '') <> ''),
