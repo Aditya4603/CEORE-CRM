@@ -67,6 +67,8 @@ import {
   UsersSettings,
   WebForms,
   WebFormEditor,
+  Workflows,
+  WorkflowEditor,
 } from "./pages";
 
 // CRM brand mark — two people + a growth arrow (relationships + growth),
@@ -224,6 +226,8 @@ function App() {
                   <Route path="users" element={<UsersSettings />} />
                   <Route path="forms" element={<WebForms />} />
                   <Route path="forms/:id" element={<WebFormEditor />} />
+                  <Route path="workflows" element={<Workflows />} />
+                  <Route path="workflows/:id" element={<WorkflowEditor />} />
                 </Route>
 
                 <Route path="*" element={<ErrorComponent />} />

@@ -29,3 +29,4 @@ export {
 export { AuditLog } from "./auditLog";
 export { Join, UsersSettings } from "./users";
 export { WebForms, WebFormEditor } from "./webForms";
+export { Workflows, WorkflowEditor } from "./workflows";

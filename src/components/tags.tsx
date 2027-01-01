@@ -38,10 +38,10 @@ const useTagOptions = () =>
     },
   });
 
-export const TagFilterSelect = ({ value, onChange }: { value?: string[]; onChange: (v: string[]) => void }) => {
+export const TagFilterSelect = ({ value, onChange, allowNew }: { value?: string[]; onChange: (v: string[]) => void; allowNew?: boolean }) => {
   const { data, isLoading } = useTagOptions();
   return (
-    <Select mode="multiple" style={{ width: "100%" }} placeholder="Pick tags" optionFilterProp="label" loading={isLoading}
+    <Select mode={allowNew ? "tags" : "multiple"} style={{ width: "100%" }} placeholder={allowNew ? "Pick or type a tag" : "Pick tags"} optionFilterProp="label" loading={isLoading}
       options={data ?? []} value={value ?? []} onChange={(v) => onChange(v)} />
   );
 };

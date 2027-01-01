@@ -49,9 +49,9 @@ const KIND: Record<string, string> = {
   number: "num", decimal: "num", currency: "num", percent: "num",
   date: "date", datetime: "date", checkbox: "bool", tags: "tags",
 };
-const kindOf = (f?: FieldDef) => (f ? KIND[f.field_type] ?? "text" : "text");
+export const kindOf = (f?: FieldDef) => (f ? KIND[f.field_type] ?? "text" : "text");
 
-const OPS: Record<string, Option[]> = {
+export const OPS: Record<string, Option[]> = {
   text: [
     { value: "contains", label: "contains" },
     { value: "ncontains", label: "doesn't contain" },
@@ -97,7 +97,7 @@ const OPS: Record<string, Option[]> = {
 };
 const NO_VALUE = new Set(["null", "nnull", "today", "true", "false"]);
 
-const isComplete = (c: Cond) =>
+export const isComplete = (c: Cond) =>
   !!c.field && !!c.op &&
   (NO_VALUE.has(c.op) ||
     (Array.isArray(c.value) ? c.value.length > 0 && c.value.every((v) => v !== null && v !== "") : c.value != null && c.value !== ""));
@@ -153,7 +153,7 @@ export function condsToFilters(conds: Cond[], fields: FieldDef[]): CrudFilter[] 
 }
 
 // ---- Value input for one condition -----------------------------------------
-const ValueInput = ({
+export const ValueInput = ({
   cond, f, members, onChange,
 }: { cond: Cond; f?: FieldDef; members: Option[]; onChange: (v: any, labels?: string[]) => void }) => {
   const { pipelines, stages } = usePipelines();
